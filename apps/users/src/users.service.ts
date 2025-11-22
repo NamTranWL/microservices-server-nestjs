@@ -1,11 +1,16 @@
-import { Injectable, UnauthorizedException, ConflictException, NotFoundException } from '@nestjs/common';
-import type { 
-  User, 
-  CreateUserRequest, 
-  LoginRequest, 
-  AuthResponse, 
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  User,
+  CreateUserRequest,
+  LoginRequest,
+  AuthResponse,
   UserRole,
-  UserDto 
+  UserDto,
 } from '@it4409/common';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
@@ -15,7 +20,9 @@ export class UsersService {
   private users: User[] = [];
   async createUser(userData: CreateUserRequest): Promise<User> {
     // Check if user already exists
-    const existingUser = this.users.find(user => user.email === userData.email);
+    const existingUser = this.users.find(
+      (user) => user.email === userData.email,
+    );
     if (existingUser) {
       throw new ConflictException('User with this email already exists');
     }
@@ -40,19 +47,22 @@ export class UsersService {
   }
 
   async login(loginData: LoginRequest): Promise<AuthResponse> {
-    const user = this.users.find(u => u.email === loginData.email);
+    const user = this.users.find((u) => u.email === loginData.email);
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const isPasswordValid = await bcrypt.compare(loginData.password, user.password);
+    const isPasswordValid = await bcrypt.compare(
+      loginData.password,
+      user.password,
+    );
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
     // In a real app, you would generate a JWT token here
     const { password, ...userWithoutPassword } = user;
-    
+
     return {
       access_token: 'fake-jwt-token', // Replace with real JWT
       user: userWithoutPassword,
@@ -60,15 +70,15 @@ export class UsersService {
   }
 
   async findById(id: string): Promise<User | null> {
-    return this.users.find(user => user.id === id) || null;
+    return this.users.find((user) => user.id === id) || null;
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return this.users.find(user => user.email === email) || null;
+    return this.users.find((user) => user.email === email) || null;
   }
 
   async updateProfile(id: string, updates: Partial<User>): Promise<User> {
-    const userIndex = this.users.findIndex(user => user.id === id);
+    const userIndex = this.users.findIndex((user) => user.id === id);
     if (userIndex === -1) {
       throw new NotFoundException('User not found');
     }
