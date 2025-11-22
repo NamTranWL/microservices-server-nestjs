@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@app/common/*": ["libs/common/src/*"]
+    }
+  }
+}

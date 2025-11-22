@@ -14,7 +14,10 @@ import { AuthHttpController } from './auth.controller';
         transport: Transport.GRPC,
         options: {
           package: 'auth',
-          protoPath: join(process.cwd(), 'proto/auth.proto'),
+          protoPath: join(
+            process.cwd(),
+            process.env.AUTH_PROTO_PATH || 'proto/auth.proto',
+          ),
           url: process.env.AUTH_GRPC_URL || '0.0.0.0:50051',
         },
       },

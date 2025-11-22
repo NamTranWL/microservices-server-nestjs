@@ -1,47 +1,102 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import type { ClientGrpc } from '@nestjs/microservices';
+import * as bcrypt from 'bcrypt';
+import { lastValueFrom } from 'rxjs';
 
-import { UsersService } from './users/user.service';
-import { UserDocument } from './users/schemas/user.schema';
+import type { JwtPayload } from './dto/jwt-payload.interface';
+import type { LoginDto } from './dto/login.dto';
+import type { RegisterDto } from './dto/register.dto';
+import type {
+  UsersGrpcUser,
+  UsersServiceGrpcClient,
+} from './grpc/users-client.interfaces';
 
 @Injectable()
 export class AuthService {
+  private usersService: UsersServiceGrpcClient;
+
   constructor(
-    private readonly usersService: UsersService,
+    @Inject('USERS_PACKAGE')
+    private readonly usersClient: ClientGrpc,
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(name: string, email: string, password: string) {
-    const user = await this.usersService.create(name, email, password);
-    return this.buildAuthResult(user);
+  onModuleInit(): void {
+    this.usersService =
+      this.usersClient.getService<UsersServiceGrpcClient>('UsersService');
   }
 
-  async login(email: string, password: string) {
-    const user = await this.usersService.validate(email, password);
-    return this.buildAuthResult(user);
+  private async getUserByEmail(email: string): Promise<UsersGrpcUser | null> {
+    try {
+      const user = await lastValueFrom(
+        this.usersService.FindByEmail({ email }),
+      );
+      return user;
+    } catch {
+      return null;
+    }
   }
 
-  async me(userId: string) {
-    const user = await this.usersService.findById(userId);
-    return this.mapUser(user);
+  async validateUser(email: string, password: string): Promise<UsersGrpcUser> {
+    const user = await this.getUserByEmail(email);
+    if (!user || !user.passwordHash) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isValid = await bcrypt.compare(password, user.passwordHash);
+    if (!isValid) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    return user;
   }
 
-  private buildAuthResult(user: UserDocument) {
-    const payload = { sub: user.id, email: user.email, roles: user.roles };
-    const accessToken = this.jwtService.sign(payload);
+  async login(data: LoginDto): Promise<{ accessToken: string }> {
+    const user = await this.validateUser(data.email, data.password);
 
-    return {
-      accessToken,
-      user: this.mapUser(user),
-    };
-  }
-
-  private mapUser(user: UserDocument) {
-    return {
-      id: user.id,
-      name: user.name,
+    const payload: JwtPayload = {
+      sub: user.id,
       email: user.email,
-      roles: user.roles,
+      role: user.role,
     };
+
+    const accessToken = await this.jwtService.signAsync(payload);
+
+    return { accessToken, user } as unknown as { accessToken: string };
+  }
+
+  async register(data: RegisterDto): Promise<{ accessToken: string }> {
+    const passwordHash = await bcrypt.hash(data.password, 10);
+
+    const user = await lastValueFrom(
+      this.usersService.CreateUser({
+        email: data.email,
+        name: data.name,
+        password: passwordHash,
+        role: data.role,
+      }),
+    );
+
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    };
+
+    const accessToken = await this.jwtService.signAsync(payload);
+
+    return { accessToken, user } as unknown as { accessToken: string };
+  }
+
+  async me(data: { userId: string }) {
+    try {
+      const user = await lastValueFrom(
+        this.usersService.FindById({ id: data.userId }),
+      );
+      return { user };
+    } catch {
+      return { user: null };
+    }
   }
 }

@@ -11,7 +11,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:dev:api": "nest start api-gateway --watch",
-    "dev": "concurrently -n api,auth -c auto \"pnpm run start:dev:api\" \"pnpm run start:auth:dev\"",
+    "dev": "concurrently -n api,auth,users -c auto \"pnpm run start:dev:api\" \"pnpm run start:auth:dev\" \"pnpm run start:users:dev\"",
     "dev:api": "cross-env PORT=4000 nest start api-gateway --watch",
     "start:debug": "nest start --debug --watch",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
@@ -20,7 +20,9 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "start:auth": "nest start auth",
-    "start:auth:dev": "nest start auth --watch"
+    "start:auth:dev": "nest start auth --watch",
+    "start:users": "nest start users",
+    "start:users:dev": "nest start users --watch"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.1",
@@ -38,6 +40,9 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
     "mongoose": "^8.19.3",
+    "passport": "^0.7.0",
+    "passport-jwt": "^4.0.1",
+    "passport-local": "^1.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
