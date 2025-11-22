@@ -1,0 +1,31 @@
+import { join } from 'node:path';
+
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { ClientsModule, Transport } from '@nestjs/microservices';
+import type { StringValue } from 'ms';
+import { AuthHttpController } from './auth.controller';
+
+@Module({
+  imports: [
+    ClientsModule.register([
+      {
+        name: 'AUTH_SERVICE',
+        transport: Transport.GRPC,
+        options: {
+          package: 'auth',
+          protoPath: join(process.cwd(), 'proto/auth.proto'),
+          url: process.env.AUTH_GRPC_URL || '0.0.0.0:50051',
+        },
+      },
+    ]),
+    JwtModule.register({
+      secret: process.env.JWT_SECRET || 'changeme',
+      signOptions: {
+        expiresIn: (process.env.JWT_EXPIRES_IN ?? '3h') as StringValue,
+      },
+    }),
+  ],
+  controllers: [AuthHttpController],
+})
+export class AuthHttpModule {}
