@@ -1,6 +1,13 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  UnauthorizedException,
+  Logger,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { ClientGrpc } from '@nestjs/microservices';
+import { status as GrpcStatus } from '@grpc/grpc-js';
+import { RpcException } from '@nestjs/microservices';
 import * as bcrypt from 'bcrypt';
 import { lastValueFrom } from 'rxjs';
 
@@ -14,6 +21,7 @@ import type {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private usersService: UsersServiceGrpcClient;
 
   constructor(
@@ -68,25 +76,50 @@ export class AuthService {
 
   async register(data: RegisterDto): Promise<{ accessToken: string }> {
     const passwordHash = await bcrypt.hash(data.password, 10);
+    const emailExist = await this.getUserByEmail(data.email);
+    if (emailExist) {
+      throw new RpcException({
+        code: GrpcStatus.ALREADY_EXISTS,
+        message: `Email ${data.email} already exists`,
+      });
+    }
+    try {
+      const user = await lastValueFrom(
+        this.usersService.CreateUser({
+          email: data.email,
+          name: data.name,
+          password: passwordHash,
+          role: data.role,
+        }),
+      );
 
-    const user = await lastValueFrom(
-      this.usersService.CreateUser({
-        email: data.email,
-        name: data.name,
-        password: passwordHash,
-        role: data.role,
-      }),
-    );
+      const payload: JwtPayload = {
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+      };
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    };
+      const accessToken = await this.jwtService.signAsync(payload);
 
-    const accessToken = await this.jwtService.signAsync(payload);
+      return { accessToken, user } as unknown as { accessToken: string };
+    } catch (error: any) {
+      // If downstream users service already signals ALREADY_EXISTS, propagate as RpcException
+      const code = error?.code ?? error?.status;
+      const details =
+        error?.details ?? error?.message ?? 'Internal server error';
+      if (code === GrpcStatus.ALREADY_EXISTS) {
+        throw new RpcException({
+          code: GrpcStatus.ALREADY_EXISTS,
+          message: details,
+        });
+      }
 
-    return { accessToken, user } as unknown as { accessToken: string };
+      this.logger.error(error);
+      throw new RpcException({
+        code: GrpcStatus.UNKNOWN,
+        message: 'Internal server error',
+      });
+    }
   }
 
   async me(data: { userId: string }) {

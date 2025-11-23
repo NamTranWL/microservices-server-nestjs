@@ -53,4 +53,12 @@ export class UsersController {
     }
     return { id: user.id, name: user.name } as UserDto;
   }
+
+  @GrpcMethod('UsersService', 'ActivateAccount')
+  async activateAccount(data: {
+    code: string;
+  }): Promise<{ success: boolean; message: string }> {
+    const res = await this.usersService.activateAccount(data.code);
+    return res;
+  }
 }

@@ -18,6 +18,20 @@ export class User {
 
   @Prop({ enum: UserRole, default: UserRole.USER })
   role: UserRole;
+
+  @Prop({ default: false })
+  isActive: boolean;
+  @Prop({ type: String })
+  codeID?: string;
+
+  @Prop({ type: Date })
+  codeExpired?: Date;
+
+  @Prop({ default: 0 })
+  activationResendCount: number;
+
+  @Prop({ required: false })
+  lastActivationResendAt?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

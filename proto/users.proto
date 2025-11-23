@@ -8,15 +8,15 @@ message User {
   string id = 1;
   string email = 2;
   string name = 3;
-  string role = 4;          // 'admin' | 'shop_manager' | 'user'
+  string role = 4;        
   string passwordHash = 5;  
 }
 
 message CreateUserRequest {
   string email = 1;
-  string password = 2;  // plain password, sẽ hash trong service
+  string password = 2; 
   string name = 3;
-  string role = 4;      // optional theo logic, proto3 thì để trống = default
+  string role = 4;      
 }
 
 message FindByEmailRequest {
@@ -32,9 +32,19 @@ message UpdateRoleRequest {
   string role = 2;
 }
 
+message ActivateAccountRequest {
+  string code = 1;
+}
+
+message ActivateAccountResponse {
+  bool success = 1;
+  string message = 2;
+}
+
 service UsersService {
   rpc CreateUser (CreateUserRequest) returns (User);
   rpc FindByEmail (FindByEmailRequest) returns (User);
   rpc FindById (FindByIdRequest) returns (User);
   rpc UpdateRole (UpdateRoleRequest) returns (User);
+  rpc ActivateAccount (ActivateAccountRequest) returns (ActivateAccountResponse);
 }

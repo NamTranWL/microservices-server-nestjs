@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ClientsModule, Transport } from '@nestjs/microservices';
 
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -23,6 +24,24 @@ import { User, UserSchema } from './schemas/user.schema';
       },
     }),
     MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
+    ClientsModule.registerAsync([
+      {
+        name: 'EMAIL_PACKAGE',
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory(config: ConfigService) {
+          return {
+            transport: Transport.GRPC,
+            options: {
+              url: config.get<string>('EMAIL_GRPC_URL') || '0.0.0.0:50052',
+              package: 'email',
+              protoPath:
+                config.get<string>('EMAIL_PROTO_PATH') || 'proto/email.proto',
+            },
+          };
+        },
+      },
+    ]),
   ],
   controllers: [UsersController],
   providers: [UsersService],

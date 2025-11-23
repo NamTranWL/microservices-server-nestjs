@@ -1,20 +1,22 @@
-import { Body, Controller, Post } from '@nestjs/common';
+// apps/auth/src/auth.grpc.controller.ts
+import { Controller } from '@nestjs/common';
+import { GrpcMethod } from '@nestjs/microservices';
 
 import { AuthService } from './auth.service';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 
-@Controller('auth')
-export class AuthController {
+@Controller()
+export class AuthGrpcController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('login')
-  login(@Body() body: LoginDto) {
-    return this.authService.login(body);
+  @GrpcMethod('AuthService', 'Login')
+  login(data: LoginDto) {
+    return this.authService.login(data);
   }
 
-  @Post('register')
-  register(@Body() body: RegisterDto) {
-    return this.authService.register(body);
+  @GrpcMethod('AuthService', 'Register')
+  register(data: RegisterDto) {
+    return this.authService.register(data);
   }
 }

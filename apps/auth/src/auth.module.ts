@@ -3,10 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 
-import { AuthController } from './auth.controller';
 import { AuthGrpcController } from './grpc/auth-grpc.controller';
 import { AuthService } from './auth.service';
-import { JwtStrategy } from './jwt.strategy';
 
 @Module({
   imports: [
@@ -39,7 +37,7 @@ import { JwtStrategy } from './jwt.strategy';
       },
     ]),
   ],
-  controllers: [AuthController, AuthGrpcController],
-  providers: [AuthService, JwtStrategy],
+  controllers: [AuthGrpcController],
+  providers: [AuthService],
 })
 export class AuthModule {}

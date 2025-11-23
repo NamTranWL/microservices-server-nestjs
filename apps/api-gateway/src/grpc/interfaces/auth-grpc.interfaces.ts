@@ -25,3 +25,19 @@ export interface AuthServiceGrpc {
   Login(data: GrpcLoginRequest): Observable<GrpcAuthResponse>;
   Register(data: GrpcRegisterRequest): Observable<GrpcAuthResponse>;
 }
+export interface GrpcVerifyEmailRequest {
+  code: string;
+}
+
+export interface GrpcVerifyEmailResponse {
+  success: boolean;
+  message?: string;
+}
+
+export interface AuthServiceGrpc {
+  Login(data: GrpcLoginRequest): Observable<GrpcAuthResponse>;
+  Register(data: GrpcRegisterRequest): Observable<GrpcAuthResponse>;
+  VerifyEmail(
+    data: GrpcVerifyEmailRequest,
+  ): Observable<GrpcVerifyEmailResponse>;
+}

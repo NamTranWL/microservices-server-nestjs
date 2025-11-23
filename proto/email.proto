@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package email;
+
+service EmailService {
+  rpc SendActivationEmail (SendActivationEmailRequest) returns (SendActivationEmailResponse);
+}
+
+message SendActivationEmailRequest {
+  string email = 1;
+  string name = 2;
+  string activationCode = 3;
+  string activationLink = 4;
+}
+
+message SendActivationEmailResponse {
+  bool success = 1;
+}

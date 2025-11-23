@@ -30,9 +30,21 @@ export interface GrpcUser {
   passwordHash?: string;
 }
 
+export interface GrpcActivateAccountRequest {
+  code: string;
+}
+
+export interface GrpcActivateAccountResponse {
+  success: boolean;
+  message: string;
+}
+
 export interface UsersServiceGrpc {
   CreateUser(data: GrpcCreateUserRequest): Observable<GrpcUser>;
   FindByEmail(data: GrpcFindByEmailRequest): Observable<GrpcUser>;
   FindById(data: GrpcFindByIdRequest): Observable<GrpcUser>;
   UpdateRole(data: GrpcUpdateRoleRequest): Observable<GrpcUser>;
+  ActivateAccount(
+    data: GrpcActivateAccountRequest,
+  ): Observable<GrpcActivateAccountResponse>;
 }
