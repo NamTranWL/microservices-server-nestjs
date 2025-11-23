@@ -28,6 +28,7 @@ import type {
 export class UsersService implements OnModuleInit {
   private readonly logger = new Logger(UsersService.name);
   private emailService: EmailServiceClient;
+
   constructor(
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
@@ -39,6 +40,7 @@ export class UsersService implements OnModuleInit {
     this.emailService =
       this.emailClient.getService<EmailServiceClient>('EmailService');
   }
+
   private buildActivationLink(code: string) {
     const base =
       this.configService.get<string>('CLIENT_APP_URL') ||
@@ -53,12 +55,18 @@ export class UsersService implements OnModuleInit {
     return url.toString();
   }
 
+  /**
+   * Primary create method used by HTTP/internal callers.
+   * Performs uniqueness check and returns UserResponseDto.
+   */
   async create(data: CreateUserDto): Promise<UserResponseDto> {
     const codeID = randomUUID();
     const codeExpired = dayjs().add(1, 'day').toDate();
 
+    // uniqueness check
     const emailExist = await this.findByEmail(data.email);
     if (emailExist) {
+      // throw gRPC RpcException with numeric gRPC status for ALREADY_EXISTS
       throw new RpcException({
         code: status.ALREADY_EXISTS,
         message: `Email ${data.email} already exists`,
@@ -93,6 +101,34 @@ export class UsersService implements OnModuleInit {
     return this.toResponse(created);
   }
 
+  /**
+   * Backwards-compatible wrapper used by gRPC controller bindings and message handlers.
+   * Auth service calls `CreateUser` (gRPC) and passes `{ password: <hashed> }`.
+   * This wrapper enforces the same uniqueness check and throws the same RpcException shape.
+   */
+  async createUser(data: {
+    email: string;
+    password: string;
+    name: string;
+    role?: UserRole;
+  }): Promise<UserResponseDto> {
+    // `password` is expected to already be the hashed password when called by Auth service
+    const emailExist = await this.findByEmail(data.email);
+    if (emailExist) {
+      throw new RpcException({
+        code: status.ALREADY_EXISTS,
+        message: `Email ${data.email} already exists`,
+      });
+    }
+
+    return this.create({
+      email: data.email,
+      passwordHash: data.password,
+      name: data.name,
+      role: data.role,
+    } as CreateUserDto);
+  }
+
   async findByEmail(email: string): Promise<UserResponseDto | null> {
     const user = await this.userModel.findOne({ email }).exec();
     if (!user) return null;
@@ -116,45 +152,61 @@ export class UsersService implements OnModuleInit {
       throw new NotFoundException('User not found');
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(userData.password, 10);
-
-    const newUser: User = {
-      id: uuidv4(),
-      email: userData.email,
-      password: hashedPassword,
-      name: userData.name,
-      phone: userData.phone,
-      address: userData.address,
-      role: 'user' as UserRole,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    this.users.push(newUser);
-    return newUser;
+    return this.toResponse(user);
   }
 
-  async login(loginData: LoginRequest): Promise<AuthResponse> {
-    const user = this.users.find((u) => u.email === loginData.email);
+  /**
+   * Helper used by message-based API for profile updates.
+   */
+  async updateProfile(
+    id: string,
+    updates: Partial<User>,
+  ): Promise<UserResponseDto> {
+    const user = await this.userModel.findById(id).exec();
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new NotFoundException('User not found');
     }
 
-    const isPasswordValid = await bcrypt.compare(
-      loginData.password,
-      user.password,
-    );
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid credentials');
+    Object.assign(user, updates);
+    // `updatedAt` is added by mongoose timestamps; cast to any to satisfy TS typings
+    (user as any).updatedAt = new Date();
+    await user.save();
+
+    return this.toResponse(user);
+  }
+
+  /**
+   * Minimal login helper for message-based patterns (not used by Auth microservice).
+   */
+  async login(data: {
+    email: string;
+    password: string;
+  }): Promise<{ access_token: string; user: any }> {
+    const user = await this.userModel.findOne({ email: data.email }).exec();
+    if (!user) {
+      throw new NotFoundException('Invalid credentials');
     }
 
-    // In a real app, you would generate a JWT token here
-    const { password, ...userWithoutPassword } = user;
+    const bcrypt = await import('bcrypt');
+    const isValid = await bcrypt.compare(data.password, user.passwordHash);
+    if (!isValid) {
+      throw new NotFoundException('Invalid credentials');
+    }
 
+    const userCopy: any = this.toResponse(user);
+    return { access_token: 'fake-jwt-token', user: userCopy } as any;
+  }
+
+  private toResponse(
+    user: UserDocument,
+    includePasswordHash = false,
+  ): UserResponseDto {
     return {
-      access_token: 'fake-jwt-token', // Replace with real JWT
-      user: userWithoutPassword,
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      passwordHash: includePasswordHash ? user.passwordHash : undefined,
     };
   }
 
