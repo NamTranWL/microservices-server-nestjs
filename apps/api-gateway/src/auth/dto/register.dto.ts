@@ -1,4 +1,5 @@
 import { IsEmail, IsNotEmpty, MinLength } from 'class-validator';
+import { UserRole } from '@app/common/enums/user-role.enum';
 
 export class RegisterDto {
   @IsNotEmpty()
@@ -9,4 +10,6 @@ export class RegisterDto {
 
   @MinLength(6)
   password: string;
+
+  role?: UserRole;
 }

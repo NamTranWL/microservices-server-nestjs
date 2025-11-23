@@ -13,35 +13,6 @@ import { v4 as uuidv4 } from 'uuid';
 @Injectable()
 export class UsersService {
   private users: User[] = [];
-
-  constructor() {
-    // Seed some test data
-    this.users = [
-      {
-        id: '1',
-        email: 'admin@example.com',
-        password: '$2b$10$example', // hashed password for 'admin123'
-        name: 'Admin User',
-        phone: '1234567890',
-        address: '123 Admin Street',
-        role: 'admin' as UserRole,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-      {
-        id: '2',
-        email: 'user@example.com',
-        password: '$2b$10$example', // hashed password for 'user123'
-        name: 'Regular User',
-        phone: '0987654321',
-        address: '456 User Avenue',
-        role: 'user' as UserRole,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-    ];
-  }
-
   async createUser(userData: CreateUserRequest): Promise<User> {
     // Check if user already exists
     const existingUser = this.users.find(user => user.email === userData.email);

@@ -1,9 +1,45 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ClientsModule, Transport } from '@nestjs/microservices';
 
-import { AuthHttpModule } from './auth/auth.module';
+import { AuthGatewayController } from './auth-gateway.controller';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), AuthHttpModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    ClientsModule.registerAsync([
+      {
+        name: 'AUTH_PACKAGE',
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory(config: ConfigService) {
+          return {
+            transport: Transport.GRPC,
+            options: {
+              url: config.get<string>('AUTH_GRPC_URL'),
+              package: 'auth',
+              protoPath: config.get<string>('AUTH_PROTO_PATH'),
+            },
+          };
+        },
+      },
+      {
+        name: 'USERS_PACKAGE',
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory(config: ConfigService) {
+          return {
+            transport: Transport.GRPC,
+            options: {
+              url: config.get<string>('USERS_GRPC_URL'),
+              package: 'users',
+              protoPath: config.get<string>('USERS_PROTO_PATH'),
+            },
+          };
+        },
+      },
+    ]),
+  ],
+  controllers: [AuthGatewayController],
 })
 export class AppModule {}

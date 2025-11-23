@@ -1,5 +1,3 @@
-import { join } from 'node:path';
-
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 
@@ -12,8 +10,8 @@ async function bootstrap() {
       transport: Transport.GRPC,
       options: {
         package: 'auth',
-        protoPath: join(process.cwd(), 'proto/auth.proto'),
-        url: '0.0.0.0:50051',
+        protoPath: process.env.AUTH_PROTO_PATH || 'proto/auth.proto',
+        url: process.env.AUTH_GRPC_URL || '0.0.0.0:50051',
       },
     },
   );
