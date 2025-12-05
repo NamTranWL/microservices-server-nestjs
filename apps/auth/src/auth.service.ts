@@ -49,29 +49,54 @@ export class AuthService {
   async validateUser(email: string, password: string): Promise<UsersGrpcUser> {
     const user = await this.getUserByEmail(email);
     if (!user || !user.passwordHash) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException(
+        'Invalid credentials - Wrong Password or Email',
+      );
     }
 
     const isValid = await bcrypt.compare(password, user.passwordHash);
     if (!isValid) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException(
+        'Invalid credentials - Wrong Password or Email',
+      );
     }
 
     return user;
   }
 
   async login(data: LoginDto): Promise<{ accessToken: string }> {
-    const user = await this.validateUser(data.email, data.password);
+    try {
+      const user = await this.validateUser(data.email, data.password);
 
-    const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    };
+      const payload: JwtPayload = {
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+      };
 
-    const accessToken = await this.jwtService.signAsync(payload);
+      const accessToken = await this.jwtService.signAsync(payload);
+      return { accessToken, user } as unknown as { accessToken: string };
+    } catch (error: any) {
+      // Preserve already-formed RpcException
+      if (error instanceof RpcException) {
+        throw error;
+      }
 
-    return { accessToken, user } as unknown as { accessToken: string };
+      // Convert UnauthorizedException to gRPC UNAUTHENTICATED
+      if (error instanceof UnauthorizedException) {
+        throw new RpcException({
+          code: GrpcStatus.UNAUTHENTICATED,
+          message: error.message || 'Invalid credentials',
+        });
+      }
+
+      // Unknown errors → INTERNAL
+      this.logger.error(error);
+      throw new RpcException({
+        code: GrpcStatus.INTERNAL,
+        message: 'Internal auth error',
+      });
+    }
   }
 
   async register(data: RegisterDto): Promise<{ accessToken: string }> {
@@ -121,6 +146,7 @@ export class AuthService {
       });
     }
   }
+  
 
   async me(data: { userId: string }) {
     try {

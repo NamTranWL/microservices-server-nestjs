@@ -13,8 +13,8 @@ async function bootstrap() {
       transport: Transport.GRPC,
       options: {
         package: 'email',
-        protoPath: join(__dirname, '../proto/email.proto'),
-        url: '0.0.0.0:50053',
+        protoPath: process.env.EMAIL_PROTO_PATH || 'proto/email.proto',
+        url: process.env.EMAIL_GRPC_URL || '0.0.0.0:50053',
       },
     },
   );

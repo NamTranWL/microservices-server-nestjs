@@ -3,7 +3,7 @@
   "collection": "@nestjs/schematics",
   "monorepo": true,
   "root": "apps",
-  "sourceRoot": "apps",
+  "sourceRoot": "apps", 
   "projects": {
     "api-gateway": {
       "type": "application",
@@ -23,12 +23,32 @@
         "tsConfigPath": "apps/auth/tsconfig.app.json"
       }
     },
+    "products": {
+      "type": "application",
+      "root": "apps/products",
+      "entryFile": "main",
+      "sourceRoot": "apps/products/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/products/tsconfig.app.json"
+      }
+    },
     "users": {
       "type": "application",
       "root": "apps/users",
       "entryFile": "main",
       "sourceRoot": "apps/users/src",
-      "compilerOptions": { "tsConfigPath": "apps/users/tsconfig.app.json" }
+      "compilerOptions": {
+        "tsConfigPath": "apps/users/tsconfig.app.json"
+      }
+    },
+    "email": {
+      "type": "application",
+      "root": "apps/email",
+      "entryFile": "main",
+      "sourceRoot": "apps/email/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/email/tsconfig.app.json"
+      }
     }
   }
 }

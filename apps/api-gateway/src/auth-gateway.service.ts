@@ -6,6 +6,7 @@ import {
   InternalServerErrorException,
   Logger,
   OnModuleInit,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { status as GrpcStatus } from '@grpc/grpc-js';
@@ -81,14 +82,16 @@ export class AuthGatewayService implements OnModuleInit {
     }
   }
 
-  async activate(query: VerifyEmailDto): Promise<void> {
+  async activate(
+    query: VerifyEmailDto,
+  ): Promise<{ success: boolean; message?: string }> {
     try {
-      await lastValueFrom(
-        this.authService.VerifyEmail({
+      const res = await lastValueFrom(
+        this.usersService.ActivateAccount({
           code: query.code,
-        }) as unknown as Observable<void>,
+        }) as unknown as Observable<{ success: boolean; message?: string }>,
       );
-      return;
+      return res ?? { success: true };
     } catch (error) {
       this.handleGrpcError(error);
     }
@@ -146,32 +149,52 @@ export class AuthGatewayService implements OnModuleInit {
     const details = this.extractMessage(error);
     const lower = details.toLowerCase();
 
+    if (code === GrpcStatus.UNAUTHENTICATED) {
+      throw new UnauthorizedException(
+        details || 'Invalid credentials - Havent Solved In Auth Service', //send details or log with Auth required
+      );
+    }
+
     if (code === GrpcStatus.ALREADY_EXISTS) {
-      throw new BadRequestException(details || 'Resource already exists');
+      throw new BadRequestException(
+        details || 'Resource already exists - Havent Solved In Auth Service',
+      );
     }
 
     if (code === GrpcStatus.INVALID_ARGUMENT) {
-      throw new BadRequestException(details || 'Invalid request');
+      throw new BadRequestException(
+        details || 'Invalid request - Havent Solved In Auth Service',
+      );
     }
 
     if (code === GrpcStatus.NOT_FOUND) {
-      throw new BadRequestException(details || 'Resource not found');
+      throw new BadRequestException(
+        details || 'Resource not found - Havent Solved In Auth Service',
+      );
     }
 
     if (code === GrpcStatus.FAILED_PRECONDITION) {
-      throw new GoneException(details || 'Link is no longer valid');
+      throw new GoneException(
+        details || 'Link is no longer valid - Havent Solved In Auth Service',
+      );
     }
 
     if (lower.includes('expired')) {
-      throw new GoneException(details || 'Link is no longer valid');
+      throw new GoneException(
+        details || 'Link is no longer valid - Havent Solved In Auth Service',
+      );
     }
 
     if (lower.includes('invalid') || lower.includes('bad request')) {
-      throw new BadRequestException(details || 'Invalid request');
+      throw new BadRequestException(
+        details || 'Invalid request - Havent Solved In Auth Service',
+      );
     }
 
     if (lower.includes('exists')) {
-      throw new BadRequestException(details || 'Resource already exists');
+      throw new BadRequestException(
+        details || 'Resource already exists - Havent Solved In Auth Service',
+      );
     }
 
     this.logger.error('Unhandled gRPC error', { error, code, details });

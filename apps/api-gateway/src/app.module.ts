@@ -34,7 +34,7 @@ import { AuthGatewayService } from './auth-gateway.service';
           return {
             transport: Transport.GRPC,
             options: {
-              url: config.get<string>('USERS_GRPC_URL'),
+              url: config.get<string>('USERS_GRPC_URL') || '0.0.0.0:50052',
               package: 'users',
               protoPath: config.get<string>('USERS_PROTO_PATH'),
             },

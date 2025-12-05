@@ -1,0 +1,17 @@
+<html>
+  <head>
+    <meta charset='utf-8' />
+    <title>Activate your account</title>
+  </head>
+  <body>
+    <p>Hi {{name}},</p>
+    <p>Thanks for registering. Please activate your account using the code
+      below:</p>
+    <p><strong>Activation Code:</strong> {{activationCode}}</p>
+    {{#if activationLink}}
+      <p>Or click this link:
+        <a href='{{activationLink}}'>Activate Account</a></p>
+    {{/if}}
+    <p>If you did not request this, you can ignore this email.</p>
+  </body>
+</html>

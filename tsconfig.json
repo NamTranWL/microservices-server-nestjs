@@ -22,9 +22,15 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "paths": {
-      "@it4409/common": ["libs/common/src"],
-      "@it4409/common/*": ["libs/common/src/*"],
-      "@app/common/*": ["libs/common/src/*"]
+      "@app/common/*": [
+        "libs/common/src/*"
+      ],
+      "@it4409/common": [
+        "libs/common/src"
+      ],
+      "@it4409/common/*": [
+        "libs/common/src/*"
+      ]
     }
   }
 }
