@@ -23,13 +23,13 @@
         "tsConfigPath": "apps/auth/tsconfig.app.json"
       }
     },
-    "product": {
+    "products": {
       "type": "application",
-      "root": "apps/product",
+      "root": "apps/products",
       "entryFile": "main",
-      "sourceRoot": "apps/product/src",
+      "sourceRoot": "apps/products/src",
       "compilerOptions": {
-        "tsConfigPath": "apps/product/tsconfig.app.json"
+        "tsConfigPath": "apps/products/tsconfig.app.json"
       }
     },
     "users": {
@@ -39,6 +39,15 @@
       "sourceRoot": "apps/users/src",
       "compilerOptions": {
         "tsConfigPath": "apps/users/tsconfig.app.json"
+      }
+    },
+    "email": {
+      "type": "application",
+      "root": "apps/email",
+      "entryFile": "main",
+      "sourceRoot": "apps/email/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/email/tsconfig.app.json"
       }
     }
   }

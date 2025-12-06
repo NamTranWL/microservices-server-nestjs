@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package products;
+
+option go_package = "products";
+
+message Product {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  string category = 5;
+  int32 stock = 6;
+  repeated string images = 7;
+  string shopOwnerId = 8;
+  string createdAt = 9;
+  string updatedAt = 10;
+}
+
+message CreateProductRequest {
+  string name = 1;
+  string description = 2;
+  double price = 3;
+  string category = 4;
+  int32 stock = 5;
+  repeated string images = 6;
+  string shopOwnerId = 7;
+}
+
+message UpdateProductRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  string category = 5;
+  int32 stock = 6;
+  repeated string images = 7;
+  string shopOwnerId = 8;
+}
+
+message GetProductRequest {
+  string id = 1;
+}
+
+message DeleteProductRequest {
+  string id = 1;
+  string shopOwnerId = 2;
+}
+
+message ListProductsRequest {
+  string category = 1;
+  double minPrice = 2;
+  double maxPrice = 3;
+  string search = 4;
+  int32 page = 5;
+  int32 limit = 6;
+}
+
+message ListProductsResponse {
+  repeated Product products = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message GetProductsByShopRequest {
+  string shopOwnerId = 1;
+}
+
+message GetProductsByShopResponse {
+  repeated Product products = 1;
+}
+
+message DeleteProductResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+service ProductsService {
+  rpc CreateProduct (CreateProductRequest) returns (Product);
+  rpc GetProduct (GetProductRequest) returns (Product);
+  rpc UpdateProduct (UpdateProductRequest) returns (Product);
+  rpc DeleteProduct (DeleteProductRequest) returns (DeleteProductResponse);
+  rpc ListProducts (ListProductsRequest) returns (ListProductsResponse);
+  rpc GetProductsByShop (GetProductsByShopRequest) returns (GetProductsByShopResponse);
+}
+
