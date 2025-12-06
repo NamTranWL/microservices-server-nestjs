@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 
-import { AuthGrpcController } from './grpc/auth-grpc.controller';
+import { AuthGrpcController } from './auth.controller';
 import { AuthService } from './auth.service';
 
 @Module({

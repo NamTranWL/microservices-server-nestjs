@@ -31,6 +31,9 @@ export class GrpcExceptionsFilter implements ExceptionFilter {
         case 400:
           code = GrpcStatus.INVALID_ARGUMENT;
           break;
+        case 401:
+          code = GrpcStatus.UNAUTHENTICATED;
+          break;
         case 404:
           code = GrpcStatus.NOT_FOUND;
           break;

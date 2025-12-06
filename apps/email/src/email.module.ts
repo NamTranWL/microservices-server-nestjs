@@ -2,16 +2,17 @@ import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
 import { Module } from '@nestjs/common';
 import { join } from 'path';
-
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EmailController } from './email.controller';
 import { EmailService } from './email.service';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
     MailerModule.forRoot({
       transport: {
         host: process.env.MAIL_HOST,
-        port: Number(process.env.MAIL_PORT) || 587,
+        port: Number(process.env.MAIL_PORT),
         secure: false,
         auth: {
           user: process.env.MAIL_USER,
@@ -19,11 +20,11 @@ import { EmailService } from './email.service';
         },
       },
       defaults: {
-        from:
-          process.env.MAIL_FROM || '"TutorMatch" <no-reply@tutormatch.local>',
+        from: process.env.MAIL_FROM,
       },
       template: {
-        dir: join(__dirname, '..', 'templates'),
+        // Read templates directly from source during development
+        dir: join(process.cwd(), 'apps', 'email', 'src', 'templates'),
         adapter: new HandlebarsAdapter(),
         options: {
           strict: true,

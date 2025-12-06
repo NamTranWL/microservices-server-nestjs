@@ -9,7 +9,7 @@ import { User, UserSchema } from './schemas/user.schema';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -33,7 +33,7 @@ import { User, UserSchema } from './schemas/user.schema';
           return {
             transport: Transport.GRPC,
             options: {
-              url: config.get<string>('EMAIL_GRPC_URL') || '0.0.0.0:50052',
+              url: config.get<string>('EMAIL_GRPC_URL') || '0.0.0.0:50053',
               package: 'email',
               protoPath:
                 config.get<string>('EMAIL_PROTO_PATH') || 'proto/email.proto',

@@ -21,7 +21,9 @@ export class AuthGatewayController {
   }
 
   @Get('activate')
-  async activate(@Query() query: VerifyEmailDto): Promise<void> {
+  async activate(
+    @Query() query: VerifyEmailDto,
+  ): Promise<{ success: boolean; message?: string }> {
     return this.authGatewayService.activate(query);
   }
 }

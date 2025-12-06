@@ -3,7 +3,7 @@
   "collection": "@nestjs/schematics",
   "monorepo": true,
   "root": "apps",
-  "sourceRoot": "apps",
+  "sourceRoot": "apps", 
   "projects": {
     "api-gateway": {
       "type": "application",
