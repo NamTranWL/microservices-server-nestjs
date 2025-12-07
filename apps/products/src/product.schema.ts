@@ -30,7 +30,10 @@ export class Product {
     ref: 'User',
     index: true,
   })
-  shopOwnerId: string;
+  shopOwnerId: string;  
+
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export const ProductSchema = SchemaFactory.createForClass(Product);

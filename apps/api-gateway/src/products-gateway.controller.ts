@@ -12,29 +12,23 @@ import {
 import { Auth } from './auth/auth.decorator';
 import { UserRole } from '@app/common/enums/user-role.enum';
 import { ProductsGatewayService } from './products-gateway.service';
+import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 
 @Controller('products')
 export class ProductsGatewayController {
   constructor(
     private readonly productsGatewayService: ProductsGatewayService,
-  ) {}
+  ) { }
 
   @Post()
   @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
   async createProduct(
-    @Body()
-    body: {
-      name: string;
-      description: string;
-      price: number;
-      category: string;
-      stock: number;
-      images?: string[];
-    },
+    @Body() body: CreateProductDto,
     @Request() req: any,
   ) {
-    const shopOwnerId = req.user.userId || req.user.id;
-    return this.productsGatewayService.createProduct(body, shopOwnerId);
+    const shopOwnerId = req.user.id;
+    return this.productsGatewayService.createProduct({ ...body, shopOwnerId });
   }
 
   @Get()
@@ -72,15 +66,7 @@ export class ProductsGatewayController {
   @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
   async updateProduct(
     @Param('id') id: string,
-    @Body()
-    body: {
-      name?: string;
-      description?: string;
-      price?: number;
-      category?: string;
-      stock?: number;
-      images?: string[];
-    },
+    @Body() body: UpdateProductDto,
     @Request() req: any,
   ) {
     const shopOwnerId = req.user.userId || req.user.id;

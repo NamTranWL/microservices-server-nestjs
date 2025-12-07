@@ -5,66 +5,62 @@ import type {
   CreateUserRequest,
   LoginRequest,
   User,
-  AuthResponse,
-  GetUserByIdPayload,
-  UserDto,
-} from '@it4409/common';
-import { PATTERN_GET_USER } from '@it4409/common';
+} from '@app/common';
 
 @Controller()
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // Message-pattern (internal) handlers
-  @MessagePattern({ cmd: 'users.create' })
-  async createUser(@Payload() data: CreateUserRequest): Promise<User> {
-    // Message-based callers expect the same DTO shape; bridge to service
-    const res = await this.usersService.createUser(data as any);
-    return res as unknown as Promise<User>;
-  }
+  // // Message-pattern (internal) handlers
+  // @MessagePattern({ cmd: 'users.create' })
+  // async createUser(@Payload() data: CreateUserRequest): Promise<User> {
+  //   // Message-based callers expect the same DTO shape; bridge to service
+  //   const res = await this.usersService.createUser(data as any);
+  //   return res as unknown as Promise<User>;
+  // }
 
-  @MessagePattern({ cmd: 'users.login' })
-  async login(@Payload() data: LoginRequest): Promise<AuthResponse> {
-    return this.usersService.login(
-      data as any,
-    ) as unknown as Promise<AuthResponse>;
-  }
+  // @MessagePattern({ cmd: 'users.login' })
+  // async login(@Payload() data: LoginRequest): Promise<AuthResponse> {
+  //   return this.usersService.login(
+  //     data as any,
+  //   ) as unknown as Promise<AuthResponse>;
+  // }
 
-  @MessagePattern({ cmd: 'users.findById' })
-  async findById(@Payload() data: { id: string }): Promise<User | null> {
-    return this.usersService.findById(
-      data.id,
-    ) as unknown as Promise<User | null>;
-  }
+  // @MessagePattern({ cmd: 'users.findById' })
+  // async findById(@Payload() data: { id: string }): Promise<User | null> {
+  //   return this.usersService.findById(
+  //     data.id,
+  //   ) as unknown as Promise<User | null>;
+  // }
 
-  @MessagePattern({ cmd: 'users.findByEmail' })
-  async findByEmail(@Payload() data: { email: string }): Promise<User | null> {
-    return this.usersService.findByEmail(
-      data.email,
-    ) as unknown as Promise<User | null>;
-  }
+  // @MessagePattern({ cmd: 'users.findByEmail' })
+  // async findByEmail(@Payload() data: { email: string }): Promise<User | null> {
+  //   return this.usersService.findByEmail(
+  //     data.email,
+  //   ) as unknown as Promise<User | null>;
+  // }
 
-  @MessagePattern({ cmd: 'users.updateProfile' })
-  async updateProfile(
-    @Payload() data: { id: string; updates: Partial<User> },
-  ): Promise<User> {
-    return this.usersService.updateProfile(
-      data.id,
-      data.updates,
-    ) as unknown as Promise<User>;
-  }
+  // @MessagePattern({ cmd: 'users.updateProfile' })
+  // async updateProfile(
+  //   @Payload() data: { id: string; updates: Partial<User> },
+  // ): Promise<User> {
+  //   return this.usersService.updateProfile(
+  //     data.id,
+  //     data.updates,
+  //   ) as unknown as Promise<User>;
+  // }
 
-  // Legacy endpoint for compatibility with older consumers
-  @MessagePattern(PATTERN_GET_USER)
-  async handleGetUser(
-    @Payload() data: GetUserByIdPayload,
-  ): Promise<UserDto | null> {
-    const user = await this.usersService.findById(data.id);
-    if (!user) {
-      return null;
-    }
-    return { id: user.id, name: user.name } as UserDto;
-  }
+  // // Legacy endpoint for compatibility with older consumers
+  // @MessagePattern(PATTERN_GET_USER)
+  // async handleGetUser(
+  //   @Payload() data: GetUserByIdPayload,
+  // ): Promise<UserDto | null> {
+  //   const user = await this.usersService.findById(data.id);
+  //   if (!user) {
+  //     return null;
+  //   }
+  //   return { id: user.id, name: user.name } as UserDto;
+  // }
 
   // gRPC method bindings — implement the UsersService RPCs used by Auth and other microservices
   @GrpcMethod('UsersService', 'CreateUser')

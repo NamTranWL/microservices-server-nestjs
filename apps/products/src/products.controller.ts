@@ -1,35 +1,30 @@
 import { Controller } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
 import { ProductsService } from './products.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { ProductResponseDto } from './dto/product-response.dto';
+import type {
+  CreateProductRequest,
+  UpdateProductRequest,
+  Product,
+  ProductQuery,
+  ListProductsResponse,
+} from '@app/common/types/product.pb';
 
 @Controller()
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @GrpcMethod('ProductsService', 'CreateProduct')
-  async createProduct(data: CreateProductDto): Promise<ProductResponseDto> {
+  async createProduct(data: CreateProductRequest): Promise<Product> {
     return this.productsService.create(data);
   }
 
   @GrpcMethod('ProductsService', 'GetProduct')
-  async getProduct(data: { id: string }): Promise<ProductResponseDto> {
+  async getProduct(data: { id: string }): Promise<Product> {
     return this.productsService.findById(data.id);
   }
 
   @GrpcMethod('ProductsService', 'UpdateProduct')
-  async updateProduct(data: {
-    id: string;
-    shopOwnerId: string;
-    name?: string;
-    description?: string;
-    price?: number;
-    category?: string;
-    stock?: number;
-    images?: string[];
-  }): Promise<ProductResponseDto> {
+  async updateProduct(data: UpdateProductRequest & { shopOwnerId: string }): Promise<Product> {
     const { id, shopOwnerId, ...updateData } = data;
     return this.productsService.update(id, shopOwnerId, updateData);
   }
@@ -43,26 +38,14 @@ export class ProductsController {
   }
 
   @GrpcMethod('ProductsService', 'ListProducts')
-  async listProducts(data: {
-    category?: string;
-    minPrice?: number;
-    maxPrice?: number;
-    search?: string;
-    page?: number;
-    limit?: number;
-  }): Promise<{
-    products: ProductResponseDto[];
-    total: number;
-    page: number;
-    limit: number;
-  }> {
+  async listProducts(data: ProductQuery): Promise<ListProductsResponse> {
     return this.productsService.list(data);
   }
 
   @GrpcMethod('ProductsService', 'GetProductsByShop')
   async getProductsByShop(data: {
     shopOwnerId: string;
-  }): Promise<{ products: ProductResponseDto[] }> {
+  }): Promise<{ products: Product[] }> {
     const products = await this.productsService.findByShop(data.shopOwnerId);
     return { products };
   }

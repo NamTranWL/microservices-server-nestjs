@@ -1,6 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { UsersClient } from './users.client';
-import { PATTERN_GET_USER } from '@it4409/common';
 import { firstValueFrom } from 'rxjs';
 
 @Controller()
@@ -9,6 +8,6 @@ export class AppController {
 
   @Get('users')
   async getUser(@Query('id') id: string) {
-    return firstValueFrom(this.usersClient.send(PATTERN_GET_USER, { id }));
+    return firstValueFrom(this.usersClient.send('getUser', { id }));
   }
 }

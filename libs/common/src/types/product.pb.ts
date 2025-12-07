@@ -29,7 +29,6 @@ export interface UpdateProductRequest {
   category?: string;
   stock?: number;
   images?: string[];
-  shopOwnerId: string;
 }
 
 export interface ProductQuery {

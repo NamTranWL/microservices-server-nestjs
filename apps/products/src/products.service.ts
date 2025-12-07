@@ -8,10 +8,14 @@ import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { ProductResponseDto } from './dto/product-response.dto';
-import { Product, ProductDocument } from './schemas/product.schema';
+import {
+  CreateProductRequest,
+  UpdateProductRequest,
+  Product as ProductInterface,
+  ProductQuery,
+  ListProductsResponse,
+} from '@app/common/types/product.pb';
+import { Product, ProductDocument } from './product.schema';
 
 @Injectable()
 export class ProductsService {
@@ -22,7 +26,7 @@ export class ProductsService {
     private readonly productModel: Model<ProductDocument>,
   ) {}
 
-  async create(data: CreateProductDto): Promise<ProductResponseDto> {
+  async create(data: CreateProductRequest): Promise<ProductInterface> {
     try {
       const created = await this.productModel.create({
         name: data.name,
@@ -44,7 +48,7 @@ export class ProductsService {
     }
   }
 
-  async findById(id: string): Promise<ProductResponseDto> {
+  async findById(id: string): Promise<ProductInterface> {
     const product = await this.productModel.findById(id).exec();
     if (!product) {
       throw new RpcException({
@@ -55,7 +59,7 @@ export class ProductsService {
     return this.toResponse(product);
   }
 
-  async findByShop(shopOwnerId: string): Promise<ProductResponseDto[]> {
+  async findByShop(shopOwnerId: string): Promise<ProductInterface[]> {
     const products = await this.productModel
       .find({ shopOwnerId })
       .sort({ createdAt: -1 })
@@ -67,8 +71,8 @@ export class ProductsService {
   async update(
     id: string,
     shopOwnerId: string,
-    data: UpdateProductDto,
-  ): Promise<ProductResponseDto> {
+    data: Omit<UpdateProductRequest, 'id'>,
+  ): Promise<ProductInterface> {
     const product = await this.productModel.findById(id).exec();
 
     if (!product) {
@@ -125,19 +129,7 @@ export class ProductsService {
     };
   }
 
-  async list(query: {
-    category?: string;
-    minPrice?: number;
-    maxPrice?: number;
-    search?: string;
-    page?: number;
-    limit?: number;
-  }): Promise<{
-    products: ProductResponseDto[];
-    total: number;
-    page: number;
-    limit: number;
-  }> {
+  async list(query: ProductQuery): Promise<ListProductsResponse> {
     const page = query.page || 1;
     const limit = query.limit || 10;
     const skip = (page - 1) * limit;
@@ -184,7 +176,7 @@ export class ProductsService {
     };
   }
 
-  private toResponse(product: ProductDocument): ProductResponseDto {
+  private toResponse(product: ProductDocument): ProductInterface {
     return {
       id: product.id,
       name: product.name,
@@ -194,8 +186,8 @@ export class ProductsService {
       stock: product.stock,
       images: product.images,
       shopOwnerId: product.shopOwnerId.toString(),
-      createdAt: product.createdAt,
-      updatedAt: product.updatedAt,
+      createdAt: product.createdAt || new Date(),
+      updatedAt: product.updatedAt || new Date(),
     };
   }
 }
