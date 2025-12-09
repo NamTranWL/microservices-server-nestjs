@@ -15,10 +15,9 @@ import type {
   CreateProductRequest,
   UpdateProductRequest,
   ListProductsRequest,
-  ProductMessage,
-} from './grpc/interfaces/products-grpc.interfaces';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { CreateProductDto } from './dto/create-product.dto';
+  Product,
+} from '@app/common/types/product.pb';
+import { CreateProductDto, UpdateProductDto } from './products.dto';
 
 @Injectable()
 export class ProductsGatewayService implements OnModuleInit {
@@ -35,8 +34,8 @@ export class ProductsGatewayService implements OnModuleInit {
   }
 
   async createProduct(
-    data: CreateProductDto & { shopOwnerId: string },
-  ): Promise<ProductMessage> {
+    data: CreateProductDto,
+  ): Promise<Product> {
     try {
       return await lastValueFrom(
         this.productsService.createProduct(data),
@@ -57,7 +56,6 @@ export class ProductsGatewayService implements OnModuleInit {
   async updateProduct(
     id: string,
     data: UpdateProductDto,
-    shopOwnerId: string,
   ): Promise<any> {
     try {
       return await lastValueFrom(

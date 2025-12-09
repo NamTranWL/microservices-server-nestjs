@@ -5,7 +5,7 @@ import type {
   CreateProductRequest,
   UpdateProductRequest,
   Product,
-  ProductQuery,
+  ListProductsRequest,
   ListProductsResponse,
 } from '@app/common/types/product.pb';
 
@@ -38,7 +38,7 @@ export class ProductsController {
   }
 
   @GrpcMethod('ProductsService', 'ListProducts')
-  async listProducts(data: ProductQuery): Promise<ListProductsResponse> {
+  async listProducts(data: ListProductsRequest): Promise<ListProductsResponse> {
     return this.productsService.list(data);
   }
 

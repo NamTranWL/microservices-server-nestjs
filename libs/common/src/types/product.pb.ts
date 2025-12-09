@@ -1,3 +1,5 @@
+import { Observable } from 'rxjs';
+
 export interface Product {
   id: string;
   name: string;
@@ -7,8 +9,8 @@ export interface Product {
   stock: number;
   images: string[];
   shopOwnerId: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface CreateProductRequest {
@@ -29,9 +31,19 @@ export interface UpdateProductRequest {
   category?: string;
   stock?: number;
   images?: string[];
+  shopOwnerId: string;
 }
 
-export interface ProductQuery {
+export interface GetProductRequest {
+  id: string;
+}
+
+export interface DeleteProductRequest {
+  id: string;
+  shopOwnerId: string;
+}
+
+export interface ListProductsRequest {
   category?: string;
   minPrice?: number;
   maxPrice?: number;
@@ -46,3 +58,28 @@ export interface ListProductsResponse {
   page: number;
   limit: number;
 }
+
+export interface GetProductsByShopRequest {
+  shopOwnerId: string;
+}
+
+export interface GetProductsByShopResponse {
+  products: Product[];
+}
+
+export interface DeleteProductResponse {
+  success: boolean;
+  message: string;
+}
+
+export interface ProductsServiceClient {
+  createProduct(data: CreateProductRequest): Observable<Product>;
+  getProduct(data: GetProductRequest): Observable<Product>;
+  updateProduct(data: UpdateProductRequest): Observable<Product>;
+  deleteProduct(data: DeleteProductRequest): Observable<DeleteProductResponse>;
+  listProducts(data: ListProductsRequest): Observable<ListProductsResponse>;
+  getProductsByShop(
+    data: GetProductsByShopRequest,
+  ): Observable<GetProductsByShopResponse>;
+}
+

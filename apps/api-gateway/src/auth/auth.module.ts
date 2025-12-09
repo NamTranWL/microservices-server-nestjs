@@ -4,7 +4,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import type { StringValue } from 'ms';
-import { AuthHttpController } from './auth.controller';
+import { AuthGatewayController } from './auth.controller';
 
 @Module({
   imports: [
@@ -29,6 +29,6 @@ import { AuthHttpController } from './auth.controller';
       },
     }),
   ],
-  controllers: [AuthHttpController],
+  controllers: [AuthGatewayController],
 })
 export class AuthHttpModule {}

@@ -2,12 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 
-import { AuthGatewayController } from './auth-gateway.controller';
+import { AuthGatewayController } from './auth/auth.controller';
 import { JwtStrategy } from './auth/jwt.strategy';
 import { RolesGuard } from './auth/roles.guard';
-import { AuthGatewayService } from './auth-gateway.service';
-import { ProductsGatewayController } from './products-gateway.controller';
-import { ProductsGatewayService } from './products-gateway.service';
+import { AuthGatewayService } from './auth/auth.service';
 
 @Module({
   imports: [
@@ -62,12 +60,11 @@ import { ProductsGatewayService } from './products-gateway.service';
       },
     ]),
   ],
-  controllers: [AuthGatewayController, ProductsGatewayController],
+  controllers: [AuthGatewayController],
   providers: [
     JwtStrategy,
     RolesGuard,
     AuthGatewayService,
-    ProductsGatewayService,
   ],
 })
 export class AppModule {}

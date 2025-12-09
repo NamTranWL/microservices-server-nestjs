@@ -1,35 +1,50 @@
-export interface User {
-  id: string;
-  email: string;
-  password: string;
-  name: string;
-  phone?: string;
-  address?: string;
-  role: UserRole;
-  createdAt: Date;
-  updatedAt: Date;
-}
+import type { Observable } from 'rxjs';
 
-export enum UserRole {
-  ADMIN = 'admin',
-  USER = 'user',
-}
+import { UserRole } from '@app/common/enums/user-role.enum';
 
 export interface CreateUserRequest {
   email: string;
   password: string;
   name: string;
-  phone?: string;
-  address?: string;
+  role?: UserRole;
 }
 
-export interface LoginRequest {
+export interface FindByEmailRequest {
   email: string;
-  password: string;
 }
 
-export interface AuthResponse {
-  access_token: string;
-  user: Omit<User, 'password'>;
+export interface FindByIdRequest {
+  id: string;
 }
-  
+
+export interface UpdateRoleRequest {
+  id: string;
+  role: UserRole;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  passwordHash?: string;
+}
+
+export interface ActivateAccountRequest {
+  code: string;
+}
+
+export interface ActivateAccountResponse {
+  success: boolean;
+  message: string;
+}
+
+export interface UsersServiceGrpc {
+  CreateUser(data: CreateUserRequest): Observable<User>;
+  FindByEmail(data: FindByEmailRequest): Observable<User>;
+  FindById(data: FindByIdRequest): Observable<User>;
+  UpdateRole(data: UpdateRoleRequest): Observable<User>;
+  ActivateAccount(
+    data: ActivateAccountRequest,
+  ): Observable<ActivateAccountResponse>;
+}

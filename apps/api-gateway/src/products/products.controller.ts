@@ -9,11 +9,10 @@ import {
   Query,
   Request,
 } from '@nestjs/common';
-import { Auth } from './auth/auth.decorator';
+import { Auth } from '../auth/auth.decorator';
 import { UserRole } from '@app/common/enums/user-role.enum';
-import { ProductsGatewayService } from './products-gateway.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
+import { ProductsGatewayService } from './products.service';
+import { CreateProductDto, UpdateProductDto } from './products.dto';
 
 @Controller('products')
 export class ProductsGatewayController {
@@ -70,7 +69,7 @@ export class ProductsGatewayController {
     @Request() req: any,
   ) {
     const shopOwnerId = req.user.userId || req.user.id;
-    return this.productsGatewayService.updateProduct(id, body, shopOwnerId);
+    return this.productsGatewayService.updateProduct(id, body);
   }
 
   @Delete(':id')
