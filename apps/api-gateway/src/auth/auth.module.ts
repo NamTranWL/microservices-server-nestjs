@@ -5,6 +5,9 @@ import { JwtModule } from '@nestjs/jwt';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import type { StringValue } from 'ms';
 import { AuthGatewayController } from './auth.controller';
+import { JwtStrategy } from './jwt.strategy';
+import { RolesGuard } from './roles.guard';
+import { AuthGatewayService } from './auth.service';
 
 @Module({
   imports: [
@@ -30,5 +33,10 @@ import { AuthGatewayController } from './auth.controller';
     }),
   ],
   controllers: [AuthGatewayController],
+  providers: [
+    JwtStrategy,
+    RolesGuard,
+    AuthGatewayService,
+  ]
 })
 export class AuthHttpModule {}

@@ -4,6 +4,7 @@ import { join } from 'path';
 
 import { ProductsModule } from './products.module';
 import { GrpcExceptionsFilter } from './grpc-exceptions.filter';
+import { PRODUCTS_PAKAGE } from '@app/common';
 
 async function bootstrap() {
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(
@@ -12,7 +13,7 @@ async function bootstrap() {
       transport: Transport.GRPC,
       options: {
         url: '0.0.0.0:50054',
-        package: 'products',
+        package: PRODUCTS_PAKAGE,
         protoPath: join(process.cwd(), 'proto', 'products.proto'),
       },
     },

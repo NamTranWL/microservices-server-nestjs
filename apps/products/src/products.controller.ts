@@ -7,29 +7,33 @@ import type {
   Product,
   ListProductsRequest,
   ListProductsResponse,
-} from '@app/common/types/product.pb';
+} from '@app/common';
+
+import {
+  PRODUCTS_SERVICE_NAME
+} from '@app/common'
 
 @Controller()
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
-  @GrpcMethod('ProductsService', 'CreateProduct')
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'CreateProduct')
   async createProduct(data: CreateProductRequest): Promise<Product> {
     return this.productsService.create(data);
   }
 
-  @GrpcMethod('ProductsService', 'GetProduct')
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'GetProduct')
   async getProduct(data: { id: string }): Promise<Product> {
     return this.productsService.findById(data.id);
   }
 
-  @GrpcMethod('ProductsService', 'UpdateProduct')
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'UpdateProduct')
   async updateProduct(data: UpdateProductRequest & { shopOwnerId: string }): Promise<Product> {
     const { id, shopOwnerId, ...updateData } = data;
     return this.productsService.update(id, shopOwnerId, updateData);
   }
 
-  @GrpcMethod('ProductsService', 'DeleteProduct')
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'DeleteProduct')
   async deleteProduct(data: {
     id: string;
     shopOwnerId: string;
@@ -37,12 +41,12 @@ export class ProductsController {
     return this.productsService.delete(data.id, data.shopOwnerId);
   }
 
-  @GrpcMethod('ProductsService', 'ListProducts')
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'ListProducts')
   async listProducts(data: ListProductsRequest): Promise<ListProductsResponse> {
     return this.productsService.list(data);
   }
 
-  @GrpcMethod('ProductsService', 'GetProductsByShop')
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'GetProductsByShop')
   async getProductsByShop(data: {
     shopOwnerId: string;
   }): Promise<{ products: Product[] }> {

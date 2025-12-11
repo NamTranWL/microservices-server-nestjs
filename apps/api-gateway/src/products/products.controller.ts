@@ -11,13 +11,13 @@ import {
 } from '@nestjs/common';
 import { Auth } from '../auth/auth.decorator';
 import { UserRole } from '@app/common/enums/user-role.enum';
-import { ProductsGatewayService } from './products.service';
+import { ProductsService } from './products.service';
 import { CreateProductDto, UpdateProductDto } from './products.dto';
 
 @Controller('products')
-export class ProductsGatewayController {
+export class ProductsController {
   constructor(
-    private readonly productsGatewayService: ProductsGatewayService,
+    private readonly ProductsService: ProductsService,
   ) { }
 
   @Post()
@@ -27,7 +27,7 @@ export class ProductsGatewayController {
     @Request() req: any,
   ) {
     const shopOwnerId = req.user.id;
-    return this.productsGatewayService.createProduct({ ...body, shopOwnerId });
+    return this.ProductsService.createProduct({...body, shopOwnerId});
   }
 
   @Get()
@@ -39,7 +39,7 @@ export class ProductsGatewayController {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    return this.productsGatewayService.listProducts({
+    return this.ProductsService.listProducts({
       category,
       minPrice: minPrice ? Number(minPrice) : undefined,
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
@@ -53,12 +53,12 @@ export class ProductsGatewayController {
   @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
   async getMyShopProducts(@Request() req: any) {
     const shopOwnerId = req.user.userId || req.user.id;
-    return this.productsGatewayService.getProductsByShop(shopOwnerId);
+    return this.ProductsService.getProductsByShop(shopOwnerId);
   }
 
   @Get(':id')
   async getProduct(@Param('id') id: string) {
-    return this.productsGatewayService.getProduct(id);
+    return this.ProductsService.getProduct({id});
   }
 
   @Patch(':id')
@@ -69,14 +69,14 @@ export class ProductsGatewayController {
     @Request() req: any,
   ) {
     const shopOwnerId = req.user.userId || req.user.id;
-    return this.productsGatewayService.updateProduct(id, body);
+    return this.ProductsService.updateProduct(id, body);
   }
 
   @Delete(':id')
   @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
   async deleteProduct(@Param('id') id: string, @Request() req: any) {
     const shopOwnerId = req.user.userId || req.user.id;
-    return this.productsGatewayService.deleteProduct(id, shopOwnerId);
+    return this.ProductsService.deleteProduct(id, shopOwnerId);
   }
 }
 

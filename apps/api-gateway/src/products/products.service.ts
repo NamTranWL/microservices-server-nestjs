@@ -10,18 +10,20 @@ import {
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
 import { status as GrpcStatus } from '@grpc/grpc-js';
-import type {
-  ProductsServiceClient,
-  CreateProductRequest,
-  UpdateProductRequest,
-  ListProductsRequest,
-  Product,
+import {
+  type ProductsServiceClient,
+  type CreateProductRequest,
+  type UpdateProductRequest,
+  type ListProductsRequest,
+  type Product,
+  PRODUCTS_SERVICE_NAME,
+  GetProductRequest,
 } from '@app/common/types/product.pb';
 import { CreateProductDto, UpdateProductDto } from './products.dto';
 
 @Injectable()
-export class ProductsGatewayService implements OnModuleInit {
-  private readonly logger = new Logger(ProductsGatewayService.name);
+export class ProductsService implements OnModuleInit {
+  private readonly logger = new Logger(ProductsService.name);
   private productsService: ProductsServiceClient;
 
   constructor(
@@ -30,11 +32,11 @@ export class ProductsGatewayService implements OnModuleInit {
 
   onModuleInit() {
     this.productsService =
-      this.productsClient.getService<ProductsServiceClient>('ProductsService');
+      this.productsClient.getService<ProductsServiceClient>(PRODUCTS_SERVICE_NAME);
   }
 
   async createProduct(
-    data: CreateProductDto,
+    data: CreateProductRequest
   ): Promise<Product> {
     try {
       return await lastValueFrom(
@@ -45,9 +47,9 @@ export class ProductsGatewayService implements OnModuleInit {
     }
   }
 
-  async getProduct(id: string): Promise<any> {
+  async getProduct(data: GetProductRequest): Promise<Product> {
     try {
-      return await lastValueFrom(this.productsService.getProduct({ id }));
+      return await lastValueFrom(this.productsService.getProduct(data));
     } catch (error: any) {
       this.handleGrpcError(error);
     }

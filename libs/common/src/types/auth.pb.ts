@@ -2,6 +2,9 @@ import type { Observable } from 'rxjs';
 
 import type { UserRole } from '@app/common/enums/user-role.enum';
 
+export const AUTH_SERVICE_NAME = 'AuthService';
+export const AUTH_PAKAGE = 'auth';
+
 export interface LoginRequest {
   email: string;
   password: string;

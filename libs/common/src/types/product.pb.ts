@@ -1,5 +1,8 @@
 import { Observable } from 'rxjs';
 
+export const PRODUCTS_SERVICE_NAME = 'ProductsService';
+export const PRODUCTS_PAKAGE = 'products';
+
 export interface Product {
   id: string;
   name: string;
