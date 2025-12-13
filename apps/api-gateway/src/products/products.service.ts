@@ -15,11 +15,21 @@ import {
   type CreateProductRequest,
   type UpdateProductRequest,
   type ListProductsRequest,
+  type ListProductsResponse,
+  type GetProductsByShopResponse,
+  type DeleteProductResponse,
   type Product,
+  type GetProductRequest,
   PRODUCTS_SERVICE_NAME,
-  GetProductRequest,
+  DeleteProductRequest,
+  GetProductsByShopRequest,
 } from '@app/common/types/product.pb';
-import { CreateProductDto, UpdateProductDto } from './products.dto';
+
+interface GrpcError {
+  code?: number;
+  details?: string;
+  message?: string;
+}
 
 @Injectable()
 export class ProductsService implements OnModuleInit {
@@ -30,77 +40,68 @@ export class ProductsService implements OnModuleInit {
     @Inject('PRODUCTS_PACKAGE') private readonly productsClient: ClientGrpc,
   ) {}
 
-  onModuleInit() {
+  onModuleInit(): void {
     this.productsService =
-      this.productsClient.getService<ProductsServiceClient>(PRODUCTS_SERVICE_NAME);
+      this.productsClient.getService<ProductsServiceClient>(
+        PRODUCTS_SERVICE_NAME,
+      );
   }
 
-  async createProduct(
-    data: CreateProductRequest
-  ): Promise<Product> {
+  async createProduct(data: CreateProductRequest): Promise<Product> {
     try {
-      return await lastValueFrom(
-        this.productsService.createProduct(data),
-      );
-    } catch (error: any) {
-      this.handleGrpcError(error);
+      return await lastValueFrom(this.productsService.createProduct(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
   }
 
   async getProduct(data: GetProductRequest): Promise<Product> {
     try {
       return await lastValueFrom(this.productsService.getProduct(data));
-    } catch (error: any) {
-      this.handleGrpcError(error);
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
   }
 
-  async updateProduct(
-    id: string,
-    data: UpdateProductDto,
-  ): Promise<any> {
+  async updateProduct(data: UpdateProductRequest): Promise<Product> {
     try {
-      return await lastValueFrom(
-        this.productsService.updateProduct({
-          ...data,
-          id,
-          shopOwnerId,
-        }),
-      );
-    } catch (error: any) {
-      this.handleGrpcError(error);
+      return await lastValueFrom(this.productsService.updateProduct(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
   }
 
-  async deleteProduct(id: string, shopOwnerId: string): Promise<any> {
+  async deleteProduct(
+    data: DeleteProductRequest,
+  ): Promise<DeleteProductResponse> {
     try {
-      return await lastValueFrom(
-        this.productsService.deleteProduct({ id, shopOwnerId }),
-      );
-    } catch (error: any) {
-      this.handleGrpcError(error);
+      return await lastValueFrom(this.productsService.deleteProduct(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
   }
 
-  async listProducts(query: ListProductsRequest): Promise<any> {
+  async listProducts(
+    query: ListProductsRequest,
+  ): Promise<ListProductsResponse> {
     try {
       return await lastValueFrom(this.productsService.listProducts(query));
-    } catch (error: any) {
-      this.handleGrpcError(error);
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
   }
 
-  async getProductsByShop(shopOwnerId: string): Promise<any> {
+  async getProductsByShop(
+    data: GetProductsByShopRequest,
+  ): Promise<GetProductsByShopResponse> {
     try {
-      return await lastValueFrom(
-        this.productsService.getProductsByShop({ shopOwnerId }),
-      );
-    } catch (error: any) {
-      this.handleGrpcError(error);
+      return await lastValueFrom(this.productsService.getProductsByShop(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
   }
 
-  private handleGrpcError(error: any): never {
+  private handleGrpcError(error: GrpcError): never {
     const code = error?.code;
     const message = error?.details || error?.message || 'Unknown error';
 
@@ -120,4 +121,3 @@ export class ProductsService implements OnModuleInit {
     }
   }
 }
-

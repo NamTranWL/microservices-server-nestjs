@@ -7,6 +7,10 @@ import type {
   Product,
   ListProductsRequest,
   ListProductsResponse,
+  DeleteProductRequest,
+  GetProductsByShopRequest,
+  GetProductsByShopResponse,
+  DeleteProductResponse,
 } from '@app/common';
 
 import {
@@ -28,16 +32,12 @@ export class ProductsController {
   }
 
   @GrpcMethod(PRODUCTS_SERVICE_NAME, 'UpdateProduct')
-  async updateProduct(data: UpdateProductRequest & { shopOwnerId: string }): Promise<Product> {
-    const { id, shopOwnerId, ...updateData } = data;
-    return this.productsService.update(id, shopOwnerId, updateData);
+  async updateProduct(data: UpdateProductRequest): Promise<Product> {
+    return this.productsService.update(data);
   }
 
   @GrpcMethod(PRODUCTS_SERVICE_NAME, 'DeleteProduct')
-  async deleteProduct(data: {
-    id: string;
-    shopOwnerId: string;
-  }): Promise<{ success: boolean; message: string }> {
+  async deleteProduct(data: DeleteProductRequest): Promise<DeleteProductResponse> {
     return this.productsService.delete(data.id, data.shopOwnerId);
   }
 
@@ -47,10 +47,7 @@ export class ProductsController {
   }
 
   @GrpcMethod(PRODUCTS_SERVICE_NAME, 'GetProductsByShop')
-  async getProductsByShop(data: {
-    shopOwnerId: string;
-  }): Promise<{ products: Product[] }> {
-    const products = await this.productsService.findByShop(data.shopOwnerId);
-    return { products };
+  async getProductsByShop(data: GetProductsByShopRequest): Promise<GetProductsByShopResponse> {
+    return await this.productsService.findByShop(data.shopOwnerId);
   }
 }

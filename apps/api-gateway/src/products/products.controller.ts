@@ -16,18 +16,13 @@ import { CreateProductDto, UpdateProductDto } from './products.dto';
 
 @Controller('products')
 export class ProductsController {
-  constructor(
-    private readonly ProductsService: ProductsService,
-  ) { }
+  constructor(private readonly ProductsService: ProductsService) {}
 
   @Post()
   @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
-  async createProduct(
-    @Body() body: CreateProductDto,
-    @Request() req: any,
-  ) {
+  async createProduct(@Body() body: CreateProductDto, @Request() req: any) {
     const shopOwnerId = req.user.id;
-    return this.ProductsService.createProduct({...body, shopOwnerId});
+    return this.ProductsService.createProduct({ ...body, shopOwnerId });
   }
 
   @Get()
@@ -53,12 +48,12 @@ export class ProductsController {
   @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
   async getMyShopProducts(@Request() req: any) {
     const shopOwnerId = req.user.userId || req.user.id;
-    return this.ProductsService.getProductsByShop(shopOwnerId);
+    return this.ProductsService.getProductsByShop({ shopOwnerId });
   }
 
   @Get(':id')
   async getProduct(@Param('id') id: string) {
-    return this.ProductsService.getProduct({id});
+    return this.ProductsService.getProduct({ id });
   }
 
   @Patch(':id')
@@ -68,15 +63,14 @@ export class ProductsController {
     @Body() body: UpdateProductDto,
     @Request() req: any,
   ) {
-    const shopOwnerId = req.user.userId || req.user.id;
-    return this.ProductsService.updateProduct(id, body);
+    const shopOwnerId = req.user.id;
+    return this.ProductsService.updateProduct({ ...body, id, shopOwnerId });
   }
 
   @Delete(':id')
   @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
   async deleteProduct(@Param('id') id: string, @Request() req: any) {
     const shopOwnerId = req.user.userId || req.user.id;
-    return this.ProductsService.deleteProduct(id, shopOwnerId);
+    return this.ProductsService.deleteProduct({ id, shopOwnerId });
   }
 }
-

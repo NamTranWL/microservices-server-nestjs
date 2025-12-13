@@ -7,7 +7,7 @@ import { ProductsService } from './products.service';
 @Module({
   imports: [
     ClientsModule.registerAsync([
-      { 
+      {
         name: 'PRODUCTS_PACKAGE',
         imports: [ConfigModule],
         inject: [ConfigService],
@@ -16,7 +16,9 @@ import { ProductsService } from './products.service';
           options: {
             url: config.get<string>('PRODUCTS_GRPC_URL') || '0.0.0.0:50054',
             package: 'products',
-            protoPath: config.get<string>('PRODUCTS_PROTO_PATH') || 'proto/products.proto',
+            protoPath:
+              config.get<string>('PRODUCTS_PROTO_PATH') ||
+              'proto/products.proto',
           },
         }),
       },

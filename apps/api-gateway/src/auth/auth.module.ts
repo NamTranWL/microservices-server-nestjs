@@ -13,7 +13,7 @@ import { AuthGatewayService } from './auth.service';
   imports: [
     ClientsModule.register([
       {
-        name: 'AUTH_SERVICE',
+        name: 'AUTH_PACKAGE',  // Đổi từ 'AUTH_SERVICE' thành 'AUTH_PACKAGE'
         transport: Transport.GRPC,
         options: {
           package: 'auth',
@@ -22,6 +22,18 @@ import { AuthGatewayService } from './auth.service';
             process.env.AUTH_PROTO_PATH || 'proto/auth.proto',
           ),
           url: process.env.AUTH_GRPC_URL || '0.0.0.0:50051',
+        },
+      },
+      {
+        name: 'USERS_PACKAGE',  // Thêm USERS_PACKAGE
+        transport: Transport.GRPC,
+        options: {
+          package: 'users',
+          protoPath: join(
+            process.cwd(),
+            process.env.USERS_PROTO_PATH || 'proto/users.proto',
+          ),
+          url: process.env.USERS_GRPC_URL || '0.0.0.0:50052',
         },
       },
     ]),
@@ -33,10 +45,6 @@ import { AuthGatewayService } from './auth.service';
     }),
   ],
   controllers: [AuthGatewayController],
-  providers: [
-    JwtStrategy,
-    RolesGuard,
-    AuthGatewayService,
-  ]
+  providers: [JwtStrategy, RolesGuard, AuthGatewayService],
 })
 export class AuthHttpModule {}

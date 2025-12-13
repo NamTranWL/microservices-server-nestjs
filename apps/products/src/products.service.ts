@@ -12,8 +12,9 @@ import {
   CreateProductRequest,
   UpdateProductRequest,
   Product as ProductInterface,
-  ProductQuery,
+  ListProductsRequest,
   ListProductsResponse,
+  GetProductsByShopResponse,
 } from '@app/common/types/product.pb';
 import { Product, ProductDocument } from './product.schema';
 
@@ -38,7 +39,7 @@ export class ProductsService {
         shopOwnerId: data.shopOwnerId,
       });
 
-      return this.toResponse(created);
+      return this.toProductMessage(created);
     } catch (error) {
       this.logger.error('Failed to create product', error);
       throw new RpcException({
@@ -56,24 +57,24 @@ export class ProductsService {
         message: 'Product not found',
       });
     }
-    return this.toResponse(product);
+    return this.toProductMessage(product);
   }
 
-  async findByShop(shopOwnerId: string): Promise<ProductInterface[]> {
+  async findByShop(shopOwnerId: string): Promise<GetProductsByShopResponse> {
     const products = await this.productModel
       .find({ shopOwnerId })
       .sort({ createdAt: -1 })
       .exec();
 
-    return products.map((product) => this.toResponse(product));
+    return {
+      products: products.map((product) => this.toProductMessage(product))
+    };
   }
 
   async update(
-    id: string,
-    shopOwnerId: string,
-    data: Omit<UpdateProductRequest, 'id'>,
+    data: UpdateProductRequest,
   ): Promise<ProductInterface> {
-    const product = await this.productModel.findById(id).exec();
+    const product = await this.productModel.findById(data.id).exec();
 
     if (!product) {
       throw new RpcException({
@@ -83,7 +84,7 @@ export class ProductsService {
     }
 
     // Ownership validation
-    if (product.shopOwnerId.toString() !== shopOwnerId) {
+    if (product.shopOwnerId.toString() !== data.shopOwnerId) {
       throw new RpcException({
         code: status.PERMISSION_DENIED,
         message: 'You do not have permission to update this product',
@@ -100,10 +101,13 @@ export class ProductsService {
 
     await product.save();
 
-    return this.toResponse(product);
+    return this.toProductMessage(product);
   }
 
-  async delete(id: string, shopOwnerId: string): Promise<{ success: boolean; message: string }> {
+  async delete(
+    id: string,
+    shopOwnerId: string,
+  ): Promise<{ success: boolean; message: string }> {
     const product = await this.productModel.findById(id).exec();
 
     if (!product) {
@@ -129,7 +133,7 @@ export class ProductsService {
     };
   }
 
-  async list(query: ProductQuery): Promise<ListProductsResponse> {
+  async list(query: ListProductsRequest): Promise<ListProductsResponse> {
     const page = query.page || 1;
     const limit = query.limit || 10;
     const skip = (page - 1) * limit;
@@ -169,16 +173,16 @@ export class ProductsService {
     ]);
 
     return {
-      products: products.map((product) => this.toResponse(product)),
+      products: products.map((product) => this.toProductMessage(product)),
       total,
       page,
       limit,
     };
   }
 
-  private toResponse(product: ProductDocument): ProductInterface {
+  private toProductMessage(product: ProductDocument): ProductInterface {
     return {
-      id: product.id,
+      id: product._id.toString(),
       name: product.name,
       description: product.description,
       price: product.price,
@@ -186,8 +190,8 @@ export class ProductsService {
       stock: product.stock,
       images: product.images,
       shopOwnerId: product.shopOwnerId.toString(),
-      createdAt: product.createdAt || new Date(),
-      updatedAt: product.updatedAt || new Date(),
+      createdAt: product.createdAt?.toISOString() ?? '',
+      updatedAt: product.updatedAt?.toISOString() ?? '',
     };
   }
 }

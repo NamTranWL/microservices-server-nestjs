@@ -13,9 +13,14 @@ import { status as GrpcStatus } from '@grpc/grpc-js';
 import type { Observable } from 'rxjs';
 import { lastValueFrom } from 'rxjs';
 
-import type { LoginDto, RegisterDto, TokenResponseDto, VerifyEmailDto } from './auth.dto';
+import type {
+  LoginDto,
+  RegisterDto,
+  TokenResponseDto,
+  VerifyEmailDto,
+} from './auth.dto';
 import type { AuthServiceGrpc } from '@app/common/types/auth.pb';
-import { AUTH_SERVICE_NAME, USERS_SERVICE_NAME } from "@app/common";
+import { AUTH_SERVICE_NAME, USERS_SERVICE_NAME } from '@app/common';
 import type { User, UsersServiceGrpc } from '@app/common/types/user.pb';
 
 @Injectable()
@@ -35,7 +40,8 @@ export class AuthGatewayService implements OnModuleInit {
   onModuleInit(): void {
     this.authService =
       this.authClient.getService<AuthServiceGrpc>(AUTH_SERVICE_NAME);
-    this.usersService = this.usersClient.getService<UsersServiceGrpc>(USERS_SERVICE_NAME);
+    this.usersService =
+      this.usersClient.getService<UsersServiceGrpc>(USERS_SERVICE_NAME);
   }
 
   async login(body: LoginDto): Promise<TokenResponseDto> {

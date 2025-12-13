@@ -36,4 +36,3 @@ export class VerifyEmailDto {
   @IsNotEmpty()
   code: string;
 }
-
