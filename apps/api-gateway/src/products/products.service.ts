@@ -49,7 +49,7 @@ export class ProductsService implements OnModuleInit {
 
   async createProduct(data: CreateProductRequest): Promise<Product> {
     try {
-      return await lastValueFrom(this.productsService.createProduct(data));
+      return await lastValueFrom(this.productsService.CreateProduct(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
@@ -57,7 +57,7 @@ export class ProductsService implements OnModuleInit {
 
   async getProduct(data: GetProductRequest): Promise<Product> {
     try {
-      return await lastValueFrom(this.productsService.getProduct(data));
+      return await lastValueFrom(this.productsService.GetProduct(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
@@ -65,7 +65,7 @@ export class ProductsService implements OnModuleInit {
 
   async updateProduct(data: UpdateProductRequest): Promise<Product> {
     try {
-      return await lastValueFrom(this.productsService.updateProduct(data));
+      return await lastValueFrom(this.productsService.UpdateProduct(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
@@ -75,7 +75,7 @@ export class ProductsService implements OnModuleInit {
     data: DeleteProductRequest,
   ): Promise<DeleteProductResponse> {
     try {
-      return await lastValueFrom(this.productsService.deleteProduct(data));
+      return await lastValueFrom(this.productsService.DeleteProduct(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
@@ -85,7 +85,7 @@ export class ProductsService implements OnModuleInit {
     query: ListProductsRequest,
   ): Promise<ListProductsResponse> {
     try {
-      return await lastValueFrom(this.productsService.listProducts(query));
+      return await lastValueFrom(this.productsService.ListProducts(query));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
@@ -95,7 +95,7 @@ export class ProductsService implements OnModuleInit {
     data: GetProductsByShopRequest,
   ): Promise<GetProductsByShopResponse> {
     try {
-      return await lastValueFrom(this.productsService.getProductsByShop(data));
+      return await lastValueFrom(this.productsService.GetProductsByShop(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }

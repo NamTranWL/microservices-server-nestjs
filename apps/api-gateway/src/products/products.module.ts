@@ -14,10 +14,9 @@ import { ProductsService } from './products.service';
         useFactory: (config: ConfigService) => ({
           transport: Transport.GRPC,
           options: {
-            url: config.get<string>('PRODUCTS_GRPC_URL') || '0.0.0.0:50054',
+            url: '0.0.0.0:50054',
             package: 'products',
             protoPath:
-              config.get<string>('PRODUCTS_PROTO_PATH') ||
               'proto/products.proto',
           },
         }),

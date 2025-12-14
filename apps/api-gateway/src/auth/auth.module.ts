@@ -13,7 +13,7 @@ import { AuthGatewayService } from './auth.service';
   imports: [
     ClientsModule.register([
       {
-        name: 'AUTH_PACKAGE',  // Đổi từ 'AUTH_SERVICE' thành 'AUTH_PACKAGE'
+        name: 'AUTH_PACKAGE',  
         transport: Transport.GRPC,
         options: {
           package: 'auth',
@@ -25,7 +25,7 @@ import { AuthGatewayService } from './auth.service';
         },
       },
       {
-        name: 'USERS_PACKAGE',  // Thêm USERS_PACKAGE
+        name: 'USERS_PACKAGE',  
         transport: Transport.GRPC,
         options: {
           package: 'users',

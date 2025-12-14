@@ -7,7 +7,7 @@ import {
 import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { type Model, isValidObjectId } from 'mongoose';
 import {
   CreateProductRequest,
   UpdateProductRequest,
@@ -50,7 +50,15 @@ export class ProductsService {
   }
 
   async findById(id: string): Promise<ProductInterface> {
+    if (!isValidObjectId(id)) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT, 
+        message: 'Invalid Product ID format',
+      });
+    }
+
     const product = await this.productModel.findById(id).exec();
+
     if (!product) {
       throw new RpcException({
         code: status.NOT_FOUND,

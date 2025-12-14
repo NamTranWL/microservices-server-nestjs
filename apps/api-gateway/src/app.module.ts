@@ -3,13 +3,13 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 
 import { AuthHttpModule } from './auth/auth.module';
-import { ProductsModule } from 'apps/products/src/products.module';
+import { ProductsHttpModule } from "./products/products.module"
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     AuthHttpModule,
-    ProductsModule,
+    ProductsHttpModule,
     // ClientsModule.registerAsync([
     //   {
     //     name: 'AUTH_PACKAGE',

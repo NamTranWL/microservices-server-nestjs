@@ -76,12 +76,12 @@ export interface DeleteProductResponse {
 }
 
 export interface ProductsServiceClient {
-  createProduct(data: CreateProductRequest): Observable<Product>;
-  getProduct(data: GetProductRequest): Observable<Product>;
-  updateProduct(data: UpdateProductRequest): Observable<Product>;
-  deleteProduct(data: DeleteProductRequest): Observable<DeleteProductResponse>;
-  listProducts(data: ListProductsRequest): Observable<ListProductsResponse>;
-  getProductsByShop(
+  CreateProduct(data: CreateProductRequest): Observable<Product>;
+  GetProduct(data: GetProductRequest): Observable<Product>;
+  UpdateProduct(data: UpdateProductRequest): Observable<Product>;
+  DeleteProduct(data: DeleteProductRequest): Observable<DeleteProductResponse>;
+  ListProducts(data: ListProductsRequest): Observable<ListProductsResponse>;
+  GetProductsByShop(
     data: GetProductsByShopRequest,
   ): Observable<GetProductsByShopResponse>;
 }

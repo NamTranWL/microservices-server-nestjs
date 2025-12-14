@@ -6,13 +6,14 @@ import {
 } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { status as GrpcStatus } from '@grpc/grpc-js';
+import { Observable, throwError } from 'rxjs';
 
 @Catch()
 export class GrpcExceptionsFilter implements ExceptionFilter {
-  catch(exception: unknown, host: ArgumentsHost) {
-    // If it's already an RpcException, rethrow
+  catch(exception: unknown, host: ArgumentsHost): Observable<never> {
+    // If it's already an RpcException, return as Observable error
     if (exception instanceof RpcException) {
-      throw exception;
+      return throwError(() => exception);
     }
 
     let code = GrpcStatus.UNKNOWN;
@@ -45,14 +46,14 @@ export class GrpcExceptionsFilter implements ExceptionFilter {
           code = GrpcStatus.UNKNOWN;
       }
 
-      throw new RpcException({ code, message });
+      return throwError(() => new RpcException({ code, message }));
     }
 
     if (exception instanceof Error) {
       message = exception.message;
     }
 
-    throw new RpcException({ code: GrpcStatus.UNKNOWN, message });
+    return throwError(() => new RpcException({ code: GrpcStatus.UNKNOWN, message }));
   }
 }
 
