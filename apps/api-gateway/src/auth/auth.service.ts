@@ -13,19 +13,21 @@ import { status as GrpcStatus } from '@grpc/grpc-js';
 import type { Observable } from 'rxjs';
 import { lastValueFrom } from 'rxjs';
 
-import type { LoginDto } from './auth/dto/login.dto';
-import type { RegisterDto } from './auth/dto/register.dto';
-import type { TokenResponseDto } from './auth/dto/token-response.dto';
-import type { VerifyEmailDto } from './auth/dto/verify-email.dto';
-import type { AuthServiceGrpc } from './grpc/interfaces/auth-grpc.interfaces';
-
-const AUTH_SERVICE_NAME = 'AuthService';
+import type {
+  LoginDto,
+  RegisterDto,
+  TokenResponseDto,
+  VerifyEmailDto,
+} from './auth.dto';
+import type { AuthServiceGrpc } from '@app/common/types/auth.pb';
+import { AUTH_SERVICE_NAME, USERS_SERVICE_NAME } from '@app/common';
+import type { User, UsersServiceGrpc } from '@app/common/types/user.pb';
 
 @Injectable()
 export class AuthGatewayService implements OnModuleInit {
   private readonly logger = new Logger(AuthGatewayService.name);
   private authService: AuthServiceGrpc;
-  private usersService: any;
+  private usersService: UsersServiceGrpc;
 
   constructor(
     @Inject('AUTH_PACKAGE')
@@ -38,7 +40,8 @@ export class AuthGatewayService implements OnModuleInit {
   onModuleInit(): void {
     this.authService =
       this.authClient.getService<AuthServiceGrpc>(AUTH_SERVICE_NAME);
-    this.usersService = this.usersClient.getService<any>('UsersService');
+    this.usersService =
+      this.usersClient.getService<UsersServiceGrpc>(USERS_SERVICE_NAME);
   }
 
   async login(body: LoginDto): Promise<TokenResponseDto> {
@@ -97,10 +100,10 @@ export class AuthGatewayService implements OnModuleInit {
     }
   }
 
-  private async safeFindByEmail(email: string): Promise<any | null> {
+  private async safeFindByEmail(email: string): Promise<User | null> {
     try {
       return await lastValueFrom(
-        this.usersService.FindByEmail({ email }) as unknown as Observable<any>,
+        this.usersService.FindByEmail({ email }) as unknown as Observable<User>,
       );
     } catch {
       return null;

@@ -11,7 +11,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:dev:api": "nest start api-gateway --watch",
-    "dev": "concurrently -n api,auth,users,email -c auto \"pnpm run start:dev:api\" \"pnpm run start:auth:dev\" \"pnpm run start:users:dev\" \"pnpm run start:email:dev\"",
+    "dev": "concurrently -n api,auth,users,email,products -c auto \"pnpm run start:dev:api\" \"pnpm run start:auth:dev\" \"pnpm run start:users:dev\" \"pnpm run start:email:dev\" \"pnpm run start:products:dev\"",
     "dev:api": "cross-env PORT=4000 nest start api-gateway --watch",
     "start:debug": "nest start --debug --watch",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
@@ -24,7 +24,9 @@
     "start:users": "nest start users",
     "start:users:dev": "nest start users --watch",
     "start:email": "nest start email",
-    "start:email:dev": "nest start email --watch"
+    "start:email:dev": "nest start email --watch",
+    "start:products": "nest start products",
+    "start:products:dev": "nest start products --watch"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.1",
@@ -100,7 +102,7 @@
       "<rootDir>/libs/"
     ],
     "moduleNameMapper": {
-      "^@it4409/common(|/.*)$": "<rootDir>/libs/common/src/$1"
+      "^@app/common(|/.*)$": "<rootDir>/libs/common/src/$1"
     }
   }
 }

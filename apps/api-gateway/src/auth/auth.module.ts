@@ -4,13 +4,16 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import type { StringValue } from 'ms';
-import { AuthHttpController } from './auth.controller';
+import { AuthGatewayController } from './auth.controller';
+import { JwtStrategy } from './jwt.strategy';
+import { RolesGuard } from './roles.guard';
+import { AuthGatewayService } from './auth.service';
 
 @Module({
   imports: [
     ClientsModule.register([
       {
-        name: 'AUTH_SERVICE',
+        name: 'AUTH_PACKAGE',  
         transport: Transport.GRPC,
         options: {
           package: 'auth',
@@ -21,6 +24,18 @@ import { AuthHttpController } from './auth.controller';
           url: process.env.AUTH_GRPC_URL || '0.0.0.0:50051',
         },
       },
+      {
+        name: 'USERS_PACKAGE',  
+        transport: Transport.GRPC,
+        options: {
+          package: 'users',
+          protoPath: join(
+            process.cwd(),
+            process.env.USERS_PROTO_PATH || 'proto/users.proto',
+          ),
+          url: process.env.USERS_GRPC_URL || '0.0.0.0:50052',
+        },
+      },
     ]),
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'changeme',
@@ -29,6 +44,7 @@ import { AuthHttpController } from './auth.controller';
       },
     }),
   ],
-  controllers: [AuthHttpController],
+  controllers: [AuthGatewayController],
+  providers: [JwtStrategy, RolesGuard, AuthGatewayService],
 })
 export class AuthHttpModule {}

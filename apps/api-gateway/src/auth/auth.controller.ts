@@ -1,52 +1,31 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
-import { Inject } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import type { ClientGrpc } from '@nestjs/microservices';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 
-import type { Request } from 'express';
-
-import type { LoginDto } from './dto/login.dto';
-import type { RegisterDto } from './dto/register.dto';
-
-interface AuthGrpcService {
-  Register(data: RegisterDto): any;
-  Login(data: LoginDto): any;
-  Me(data: { userId: string }): any;
-}
+import type {
+  LoginDto,
+  RegisterDto,
+  TokenResponseDto,
+  VerifyEmailDto,
+} from './auth.dto';
+import { AuthGatewayService } from './auth.service';
 
 @Controller('auth')
-export class AuthHttpController {
-  private authService: AuthGrpcService;
+export class AuthGatewayController {
+  constructor(private readonly authGatewayService: AuthGatewayService) {}
 
-  constructor(
-    @Inject('AUTH_SERVICE') private readonly client: ClientGrpc,
-    private readonly jwtService: JwtService,
-  ) {}
-
-  onModuleInit() {
-    this.authService = this.client.getService<AuthGrpcService>('AuthService');
+  @Post('login')
+  async login(@Body() body: LoginDto): Promise<TokenResponseDto> {
+    return this.authGatewayService.login(body);
   }
 
   @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.authService.Register(dto);
+  async register(@Body() body: RegisterDto): Promise<TokenResponseDto> {
+    return this.authGatewayService.register(body);
   }
 
-  @Post('login')
-  login(@Body() dto: LoginDto) {
-    return this.authService.Login(dto);
-  }
-
-  @Get('me')
-  me(@Req() req: Request) {
-    const authHeader = req.headers.authorization;
-    if (!authHeader) {
-      return { user: null };
-    }
-
-    const [, token] = authHeader.split(' ');
-    const payload = this.jwtService.verify(token);
-
-    return this.authService.Me({ userId: payload.sub });
+  @Get('activate')
+  async activate(
+    @Query() query: VerifyEmailDto,
+  ): Promise<{ success: boolean; message?: string }> {
+    return this.authGatewayService.activate(query);
   }
 }

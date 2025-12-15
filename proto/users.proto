@@ -2,13 +2,18 @@ syntax = "proto3";
 
 package users;
 
-option go_package = "users";
+enum UserRole {
+  USER_ROLE_UNSPECIFIED = 0;  
+  USER = 1;
+  ADMIN = 2;
+  SHOP_MANAGER = 3;
+}
 
 message User {
   string id = 1;
   string email = 2;
   string name = 3;
-  string role = 4;        
+  UserRole role = 4;        
   string passwordHash = 5;  
 }
 
@@ -16,7 +21,7 @@ message CreateUserRequest {
   string email = 1;
   string password = 2; 
   string name = 3;
-  string role = 4;      
+  UserRole role = 4;      
 }
 
 message FindByEmailRequest {
@@ -29,7 +34,7 @@ message FindByIdRequest {
 
 message UpdateRoleRequest {
   string id = 1;
-  string role = 2;
+  UserRole role = 2;
 }
 
 message ActivateAccountRequest {
