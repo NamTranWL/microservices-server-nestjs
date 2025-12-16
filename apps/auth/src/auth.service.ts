@@ -14,15 +14,19 @@ import { lastValueFrom } from 'rxjs';
 import type { JwtPayload } from './dto/jwt-payload.interface';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+// import type {
+//   User,
+// } from './grpc/users-client.interfaces';
+
 import type {
-  UsersGrpcUser,
-  UsersServiceGrpcClient,
-} from './grpc/users-client.interfaces';
+  User,
+  UsersServiceGrpc
+} from "@app/common/types/user.pb"
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private usersService: UsersServiceGrpcClient;
+  private usersService: UsersServiceGrpc;
 
   constructor(
     @Inject('USERS_PACKAGE')
@@ -32,21 +36,23 @@ export class AuthService {
 
   onModuleInit(): void {
     this.usersService =
-      this.usersClient.getService<UsersServiceGrpcClient>('UsersService');
+      this.usersClient.getService<UsersServiceGrpc>('UsersService');
   }
 
-  private async getUserByEmail(email: string): Promise<UsersGrpcUser | null> {
+  private async getUserByEmail(email: string): Promise<User | null> {
     try {
       const user = await lastValueFrom(
         this.usersService.FindByEmail({ email }),
       );
+
+      console.log("getUserbyEmail", user);
       return user;
     } catch {
       return null;
     }
   }
 
-  async validateUser(email: string, password: string): Promise<UsersGrpcUser> {
+  async validateUser(email: string, password: string): Promise<User> {
     const user = await this.getUserByEmail(email);
     if (!user || !user.passwordHash) {
       throw new UnauthorizedException(
@@ -67,6 +73,7 @@ export class AuthService {
   async login(data: LoginDto): Promise<{ accessToken: string }> {
     try {
       const user = await this.validateUser(data.email, data.password);
+      console.log("user: ", user);
 
       const payload: JwtPayload = {
         sub: user.id,

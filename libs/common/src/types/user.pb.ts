@@ -9,7 +9,7 @@ export interface CreateUserRequest {
   email: string;
   password: string;
   name: string;
-  role?: UserRole;
+  role?: string;
 }
 
 export interface FindByEmailRequest {
@@ -22,14 +22,14 @@ export interface FindByIdRequest {
 
 export interface UpdateRoleRequest {
   id: string;
-  role: UserRole;
+  role: string;
 }
 
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: UserRole;
+  role: string;
   passwordHash?: string;
 }
 

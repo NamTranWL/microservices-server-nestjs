@@ -13,7 +13,7 @@ message User {
   string id = 1;
   string email = 2;
   string name = 3;
-  UserRole role = 4;        
+  string role = 4;        
   string passwordHash = 5;  
 }
 
@@ -21,7 +21,7 @@ message CreateUserRequest {
   string email = 1;
   string password = 2; 
   string name = 3;
-  UserRole role = 4;      
+  string role = 4;      
 }
 
 message FindByEmailRequest {
@@ -34,7 +34,7 @@ message FindByIdRequest {
 
 message UpdateRoleRequest {
   string id = 1;
-  UserRole role = 2;
+  string role = 2;
 }
 
 message ActivateAccountRequest {
