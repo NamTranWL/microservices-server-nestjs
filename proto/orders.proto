@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package orders;
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  PENDING = 1;
+  CONFIRMED = 2;
+  PROCESSING = 3;
+  SHIPPED = 4;
+  DELIVERED = 5;
+  CANCELLED = 6;
+}
+
+enum PaymentMethod {
+  PAYMENT_METHOD_UNSPECIFIED = 0;
+  CASH = 1;
+  CREDIT_CARD = 2;
+  BANK_TRANSFER = 3;
+}
+
+message OrderItem {
+  string productId = 1;
+  string productName = 2;
+  int32 quantity = 3;
+  double price = 4;
+}
+
+message Order {
+  string id = 1;
+  string userId = 2;
+  repeated OrderItem items = 3;
+  double totalAmount = 4;
+  OrderStatus status = 5;
+  string shippingAddress = 6;
+  PaymentMethod paymentMethod = 7;
+  string createdAt = 8;
+  string updatedAt = 9;
+}
+
+message CreateOrderItem {
+  string productId = 1;
+  int32 quantity = 2;
+}
+
+message CreateOrderRequest {
+  string userId = 1;
+  repeated CreateOrderItem items = 2;
+  string shippingAddress = 3;
+  PaymentMethod paymentMethod = 4;
+}
+
+message GetOrderRequest {
+  string id = 1;
+}
+
+message ListUserOrdersRequest {
+  string userId = 1;
+  int32 page = 2;
+  int32 limit = 3;
+}
+
+message ListUserOrdersResponse {
+  repeated Order orders = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message UpdateOrderStatusRequest {
+  string id = 1;
+  OrderStatus status = 2;
+}
+
+service OrdersService {
+  rpc CreateOrder (CreateOrderRequest) returns (Order);
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc ListUserOrders (ListUserOrdersRequest) returns (ListUserOrdersResponse);
+  rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
+}
+
+
