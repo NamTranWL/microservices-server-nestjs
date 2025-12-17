@@ -5,6 +5,13 @@ import type { UserRole } from '@app/common/enums/user-role.enum';
 export const AUTH_SERVICE_NAME = 'AuthService';
 export const AUTH_PAKAGE = 'auth';
 
+export interface UserInfo {
+  id: string;
+  name: string;
+  email: string;
+  roles: UserRole;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -19,9 +26,7 @@ export interface RegisterRequest {
 
 export interface AuthResponse {
   accessToken: string;
-  userId: string;
-  email: string;
-  role: UserRole;
+  user: UserInfo;
 }
 
 export interface AuthServiceGrpc {

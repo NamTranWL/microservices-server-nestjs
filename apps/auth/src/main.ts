@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 
 import { AuthModule } from './auth.module';
+import { GrpcExceptionsFilter } from '@app/common/grpc-exceptions.filter';
 
 async function bootstrap() {
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(
@@ -15,6 +16,9 @@ async function bootstrap() {
       },
     },
   );
+
+  app.useGlobalFilters(new GrpcExceptionsFilter());
+
   await app.listen();
 }
 

@@ -3,8 +3,8 @@ import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { join } from 'path';
 
 import { ProductsModule } from './products.module';
-import { GrpcExceptionsFilter } from './grpc-exceptions.filter';
 import { PRODUCTS_PAKAGE } from '@app/common';
+import { GrpcExceptionsFilter } from '@app/common/grpc-exceptions.filter';
 
 async function bootstrap() {
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(

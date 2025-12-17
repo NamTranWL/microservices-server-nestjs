@@ -12,6 +12,7 @@ message RegisterRequest {
   string name = 1;
   string email = 2;
   string password = 3;
+  string role = 4;
 }
 
 message LoginRequest {
@@ -23,18 +24,18 @@ message MeRequest {
   string userId = 1;
 }
 
-message User {
+message UserInfo {
   string id = 1;
   string name = 2;
   string email = 3;
-  User roles = 4;
+  string role = 4;
 }
 
 message AuthResponse {
   string accessToken = 1;
-  User user = 2;
+  UserInfo user = 2;
 }
 
 message MeResponse {
-  User user = 1;
+  UserInfo user = 1;
 }

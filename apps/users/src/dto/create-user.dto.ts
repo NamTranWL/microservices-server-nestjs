@@ -4,5 +4,5 @@ export class CreateUserDto {
   email: string;
   passwordHash: string;
   name: string;
-  role?: UserRole;
+  role?: string;
 }

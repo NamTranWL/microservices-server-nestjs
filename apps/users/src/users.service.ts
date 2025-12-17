@@ -119,7 +119,7 @@ export class UsersService implements OnModuleInit {
     return this.create({
       email: data.email,
       passwordHash: data.password,
-      name: data.name,
+      name: data.name,  
       role: data.role,
     });
   }

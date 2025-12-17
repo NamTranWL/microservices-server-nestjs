@@ -22,6 +22,8 @@ import type {
   User,
   UsersServiceGrpc
 } from "@app/common/types/user.pb"
+import { RegisterRequest } from '@app/common';
+import { UserRole } from '@app/common/enums/user-role.enum';
 
 @Injectable()
 export class AuthService {
@@ -44,8 +46,6 @@ export class AuthService {
       const user = await lastValueFrom(
         this.usersService.FindByEmail({ email }),
       );
-
-      console.log("getUserbyEmail", user);
       return user;
     } catch {
       return null;
@@ -70,10 +70,9 @@ export class AuthService {
     return user;
   }
 
-  async login(data: LoginDto): Promise<{ accessToken: string }> {
+  async login(data: LoginDto) {
     try {
       const user = await this.validateUser(data.email, data.password);
-      console.log("user: ", user);
 
       const payload: JwtPayload = {
         sub: user.id,
@@ -82,7 +81,7 @@ export class AuthService {
       };
 
       const accessToken = await this.jwtService.signAsync(payload);
-      return { accessToken, user } as unknown as { accessToken: string };
+      return { accessToken, user };
     } catch (error: any) {
       // Preserve already-formed RpcException
       if (error instanceof RpcException) {
@@ -106,7 +105,7 @@ export class AuthService {
     }
   }
 
-  async register(data: RegisterDto): Promise<{ accessToken: string }> {
+  async register(data: RegisterRequest): Promise<{ accessToken: string }> {
     const passwordHash = await bcrypt.hash(data.password, 10);
     const emailExist = await this.getUserByEmail(data.email);
     if (emailExist) {

@@ -73,7 +73,6 @@ export class UsersController {
   @GrpcMethod('UsersService', 'FindByEmail')
   async FindByEmail(data: FindByEmailRequest): Promise<User | null> {
     const res = await this.usersService.findByEmail(data.email);
-    console.log("controller: ", res);
     return res;
   }
 

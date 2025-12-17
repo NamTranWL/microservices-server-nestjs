@@ -1,6 +1,5 @@
 import type { Observable } from 'rxjs';
-
-import { UserRole } from '@app/common/enums/user-role.enum';
+import { UserRole } from '../enums/user-role.enum';
 
 export const USERS_SERVICE_NAME = 'UsersService';
 export const USERS_PAKAGE = 'users';
@@ -9,7 +8,7 @@ export interface CreateUserRequest {
   email: string;
   password: string;
   name: string;
-  role?: string;
+  role?: UserRole;
 }
 
 export interface FindByEmailRequest {
@@ -22,14 +21,14 @@ export interface FindByIdRequest {
 
 export interface UpdateRoleRequest {
   id: string;
-  role: string;
+  role: UserRole;
 }
 
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: string;
+  role: UserRole;
   passwordHash?: string;
 }
 

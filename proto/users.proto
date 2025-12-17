@@ -2,13 +2,6 @@ syntax = "proto3";
 
 package users;
 
-enum UserRole {
-  USER_ROLE_UNSPECIFIED = 0;  
-  USER = 1;
-  ADMIN = 2;
-  SHOP_MANAGER = 3;
-}
-
 message User {
   string id = 1;
   string email = 2;

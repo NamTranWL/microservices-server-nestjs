@@ -13,13 +13,13 @@ import { status as GrpcStatus } from '@grpc/grpc-js';
 import type { Observable } from 'rxjs';
 import { lastValueFrom } from 'rxjs';
 
-import type {
+import {
   LoginDto,
   RegisterDto,
   TokenResponseDto,
   VerifyEmailDto,
 } from './auth.dto';
-import type { AuthServiceGrpc } from '@app/common/types/auth.pb';
+import type { AuthResponse, AuthServiceGrpc } from '@app/common/types/auth.pb';
 import { AUTH_SERVICE_NAME, USERS_SERVICE_NAME } from '@app/common';
 import type { User, UsersServiceGrpc } from '@app/common/types/user.pb';
 
@@ -44,17 +44,17 @@ export class AuthGatewayService implements OnModuleInit {
       this.usersClient.getService<UsersServiceGrpc>(USERS_SERVICE_NAME);
   }
 
-  async login(body: LoginDto): Promise<TokenResponseDto> {
+  async login(body: LoginDto) {
     try {
       return await lastValueFrom(
-        this.authService.Login(body) as unknown as Observable<TokenResponseDto>,
+        this.authService.Login(body),
       );
     } catch (error) {
       this.handleGrpcError(error);
     }
   }
 
-  async register(body: RegisterDto): Promise<TokenResponseDto> {
+  async register(body: RegisterDto) {
     const existing = await this.safeFindByEmail(body.email);
     if (existing?.id) {
       throw new BadRequestException('Email already exists');
@@ -64,7 +64,7 @@ export class AuthGatewayService implements OnModuleInit {
       return await lastValueFrom(
         this.authService.Register(
           body,
-        ) as unknown as Observable<TokenResponseDto>,
+        ),
       );
     } catch (error: any) {
       const msg = String(error?.message || '').toLowerCase();
