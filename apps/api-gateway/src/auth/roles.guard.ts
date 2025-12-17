@@ -12,14 +12,16 @@ export class RolesGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+
     if (!roles || roles.length === 0) {
       return true;
     }
     const request = context.switchToHttp().getRequest();
     const user = request.user;
-    if (!user || !user.roles) {
+    if (!user || !user.role) {
       return false;
     }
-    return roles.some((role) => user.roles.includes(role));
+
+    return roles.includes(user.role); // <-- kiểm tra string thay vì array
   }
 }

@@ -3,6 +3,8 @@ import { MessagePattern, Payload, GrpcMethod } from '@nestjs/microservices';
 import { UsersService } from './users.service';
 import type {
   CreateUserRequest,
+  FindByEmailRequest,
+  FindByIdRequest,
   LoginRequest,
   User,
 } from '@app/common';
@@ -65,20 +67,18 @@ export class UsersController {
   // gRPC method bindings — implement the UsersService RPCs used by Auth and other microservices
   @GrpcMethod('UsersService', 'CreateUser')
   async CreateUser(data: CreateUserRequest): Promise<User> {
-    const res = await this.usersService.createUser(data as any);
-    return res as unknown as Promise<User>;
+    return await this.usersService.createUser(data);
   }
 
   @GrpcMethod('UsersService', 'FindByEmail')
-  async FindByEmail(data: { email: string }): Promise<User | null> {
+  async FindByEmail(data: FindByEmailRequest): Promise<User | null> {
     const res = await this.usersService.findByEmail(data.email);
-    return res as unknown as Promise<User | null>;
+    return res;
   }
 
   @GrpcMethod('UsersService', 'FindById')
-  async FindById(data: { id: string }): Promise<User | null> {
-    const res = await this.usersService.findById(data.id);
-    return res as unknown as Promise<User | null>;
+  async FindById(data: FindByIdRequest): Promise<User | null> {
+    return await this.usersService.findById(data.id);
   }
 
   @GrpcMethod('UsersService', 'ActivateAccount')

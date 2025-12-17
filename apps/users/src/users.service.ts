@@ -16,9 +16,9 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { lastValueFrom } from 'rxjs';
 import { CreateUserDto } from './dto/create-user.dto';
-import { UserResponseDto } from './dto/user-response.dto';
 import { User, UserDocument } from './schemas/user.schema';
 import { UserRole } from '@app/common/enums/user-role.enum';
+import type { CreateUserRequest, User as UserInterface } from '@app/common/types/user.pb';
 import type {
   EmailServiceClient,
   SendActivationEmailRequest,
@@ -59,7 +59,7 @@ export class UsersService implements OnModuleInit {
    * Primary create method used by HTTP/internal callers.
    * Performs uniqueness check and returns UserResponseDto.
    */
-  async create(data: CreateUserDto): Promise<UserResponseDto> {
+  async create(data: CreateUserDto): Promise<UserInterface> {
     const codeID = randomUUID();
     const codeExpired = dayjs().add(1, 'day').toDate();
 
@@ -106,12 +106,7 @@ export class UsersService implements OnModuleInit {
    * Auth service calls `CreateUser` (gRPC) and passes `{ password: <hashed> }`.
    * This wrapper enforces the same uniqueness check and throws the same RpcException shape.
    */
-  async createUser(data: {
-    email: string;
-    password: string;
-    name: string;
-    role?: UserRole;
-  }): Promise<UserResponseDto> {
+  async createUser(data: CreateUserRequest): Promise<UserInterface> {
     // `password` is expected to already be the hashed password when called by Auth service
     const emailExist = await this.findByEmail(data.email);
     if (emailExist) {
@@ -124,18 +119,18 @@ export class UsersService implements OnModuleInit {
     return this.create({
       email: data.email,
       passwordHash: data.password,
-      name: data.name,
+      name: data.name,  
       role: data.role,
-    } as CreateUserDto);
+    });
   }
 
-  async findByEmail(email: string): Promise<UserResponseDto | null> {
+  async findByEmail(email: string): Promise<UserInterface | null> {
     const user = await this.userModel.findOne({ email }).exec();
     if (!user) return null;
     return this.toResponse(user, true);
   }
 
-  async findById(id: string): Promise<UserResponseDto> {
+  async findById(id: string): Promise<UserInterface> {
     const user = await this.userModel.findById(id).exec();
     if (!user) {
       throw new NotFoundException('User not found');
@@ -143,7 +138,7 @@ export class UsersService implements OnModuleInit {
     return this.toResponse(user);
   }
 
-  async updateRole(id: string, role: UserRole): Promise<UserResponseDto> {
+  async updateRole(id: string, role: UserRole): Promise<UserInterface | null> {
     const user = await this.userModel
       .findByIdAndUpdate(id, { role }, { new: true })
       .exec();
@@ -161,7 +156,7 @@ export class UsersService implements OnModuleInit {
   async updateProfile(
     id: string,
     updates: Partial<User>,
-  ): Promise<UserResponseDto> {
+  ): Promise<UserInterface> {
     const user = await this.userModel.findById(id).exec();
     if (!user) {
       throw new NotFoundException('User not found');
@@ -200,7 +195,7 @@ export class UsersService implements OnModuleInit {
   private toResponse(
     user: UserDocument,
     includePasswordHash = false,
-  ): UserResponseDto {
+  ): UserInterface {
     return {
       id: user.id,
       email: user.email,

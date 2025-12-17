@@ -14,15 +14,21 @@ import { lastValueFrom } from 'rxjs';
 import type { JwtPayload } from './dto/jwt-payload.interface';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
+// import type {
+//   User,
+// } from './grpc/users-client.interfaces';
+
 import type {
-  UsersGrpcUser,
-  UsersServiceGrpcClient,
-} from './grpc/users-client.interfaces';
+  User,
+  UsersServiceGrpc
+} from "@app/common/types/user.pb"
+import { RegisterRequest } from '@app/common';
+import { UserRole } from '@app/common/enums/user-role.enum';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private usersService: UsersServiceGrpcClient;
+  private usersService: UsersServiceGrpc;
 
   constructor(
     @Inject('USERS_PACKAGE')
@@ -32,10 +38,10 @@ export class AuthService {
 
   onModuleInit(): void {
     this.usersService =
-      this.usersClient.getService<UsersServiceGrpcClient>('UsersService');
+      this.usersClient.getService<UsersServiceGrpc>('UsersService');
   }
 
-  private async getUserByEmail(email: string): Promise<UsersGrpcUser | null> {
+  private async getUserByEmail(email: string): Promise<User | null> {
     try {
       const user = await lastValueFrom(
         this.usersService.FindByEmail({ email }),
@@ -46,7 +52,7 @@ export class AuthService {
     }
   }
 
-  async validateUser(email: string, password: string): Promise<UsersGrpcUser> {
+  async validateUser(email: string, password: string): Promise<User> {
     const user = await this.getUserByEmail(email);
     if (!user || !user.passwordHash) {
       throw new UnauthorizedException(
@@ -64,7 +70,7 @@ export class AuthService {
     return user;
   }
 
-  async login(data: LoginDto): Promise<{ accessToken: string }> {
+  async login(data: LoginDto) {
     try {
       const user = await this.validateUser(data.email, data.password);
 
@@ -75,7 +81,7 @@ export class AuthService {
       };
 
       const accessToken = await this.jwtService.signAsync(payload);
-      return { accessToken, user } as unknown as { accessToken: string };
+      return { accessToken, user };
     } catch (error: any) {
       // Preserve already-formed RpcException
       if (error instanceof RpcException) {
@@ -99,7 +105,7 @@ export class AuthService {
     }
   }
 
-  async register(data: RegisterDto): Promise<{ accessToken: string }> {
+  async register(data: RegisterRequest): Promise<{ accessToken: string }> {
     const passwordHash = await bcrypt.hash(data.password, 10);
     const emailExist = await this.getUserByEmail(data.email);
     if (emailExist) {
