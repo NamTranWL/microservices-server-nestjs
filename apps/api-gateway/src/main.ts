@@ -9,13 +9,13 @@ async function bootstrap() {
 
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true,            // chỉ nhận các field có trong DTO
+      whitelist: true, // chỉ nhận các field có trong DTO
       forbidNonWhitelisted: true, // thừa field thì báo lỗi
-      transform: true,            // tự convert kiểu (string -> number, enum, ...)
+      transform: true, // tự convert kiểu (string -> number, enum, ...)
     }),
   );
 
-  await app.listen(3000);
+  await app.listen(8080);
 }
 
 bootstrap();
