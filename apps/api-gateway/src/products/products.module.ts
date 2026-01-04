@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
+import { CloudinaryModule } from '@app/common';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { ProductsService } from './products.service';
         }),
       },
     ]),
+    CloudinaryModule,
   ],
   controllers: [ProductsController],
   providers: [ProductsService],

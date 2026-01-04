@@ -18,11 +18,21 @@ import { lastValueFrom } from 'rxjs';
 import { CreateUserDto } from './dto/create-user.dto';
 import { User, UserDocument } from './schemas/user.schema';
 import { UserRole } from '@app/common/enums/user-role.enum';
-import type { CreateUserRequest, User as UserInterface } from '@app/common/types/user.pb';
+import type {
+  RegisterShopRequest,
+  CreateUserRequest,
+  User as UserInterface,
+  Shop as ShopInterface,
+  UpdateShopRequest,
+  ReviewShopRequest,
+} from '@app/common/types/user.pb';
+import { ShopStatus } from '@app/common/types/user.pb';
 import type {
   EmailServiceClient,
   SendActivationEmailRequest,
 } from './grpc/interfaces/email';
+import { Shop, ShopDocument } from './schemas/shop.schema';
+import { Address, AddressDocument } from './schemas/address.shema';
 
 @Injectable()
 export class UsersService implements OnModuleInit {
@@ -32,6 +42,10 @@ export class UsersService implements OnModuleInit {
   constructor(
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+    @InjectModel(Shop.name)
+    private readonly shopModel: Model<ShopDocument>,
+    @InjectModel(Address.name)
+    private readonly addressModel: Model<AddressDocument>,
     @Inject('EMAIL_PACKAGE') private readonly emailClient: ClientGrpc,
     private readonly configService: ConfigService,
   ) {}
@@ -55,10 +69,6 @@ export class UsersService implements OnModuleInit {
     return url.toString();
   }
 
-  /**
-   * Primary create method used by HTTP/internal callers.
-   * Performs uniqueness check and returns UserResponseDto.
-   */
   async create(data: CreateUserDto): Promise<UserInterface> {
     const codeID = randomUUID();
     const codeExpired = dayjs().add(1, 'day').toDate();
@@ -98,14 +108,9 @@ export class UsersService implements OnModuleInit {
       this.logger.error('Failed to send activation email', String(err));
     }
 
-    return this.toResponse(created);
+    return this.toUserResponse(created);
   }
 
-  /**
-   * Backwards-compatible wrapper used by gRPC controller bindings and message handlers.
-   * Auth service calls `CreateUser` (gRPC) and passes `{ password: <hashed> }`.
-   * This wrapper enforces the same uniqueness check and throws the same RpcException shape.
-   */
   async createUser(data: CreateUserRequest): Promise<UserInterface> {
     // `password` is expected to already be the hashed password when called by Auth service
     const emailExist = await this.findByEmail(data.email);
@@ -119,7 +124,7 @@ export class UsersService implements OnModuleInit {
     return this.create({
       email: data.email,
       passwordHash: data.password,
-      name: data.name,  
+      name: data.name,
       role: data.role,
     });
   }
@@ -127,7 +132,7 @@ export class UsersService implements OnModuleInit {
   async findByEmail(email: string): Promise<UserInterface | null> {
     const user = await this.userModel.findOne({ email }).exec();
     if (!user) return null;
-    return this.toResponse(user, true);
+    return this.toUserResponse(user, true);
   }
 
   async findById(id: string): Promise<UserInterface> {
@@ -135,7 +140,7 @@ export class UsersService implements OnModuleInit {
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    return this.toResponse(user);
+    return this.toUserResponse(user);
   }
 
   async updateRole(id: string, role: UserRole): Promise<UserInterface | null> {
@@ -147,12 +152,9 @@ export class UsersService implements OnModuleInit {
       throw new NotFoundException('User not found');
     }
 
-    return this.toResponse(user);
+    return this.toUserResponse(user);
   }
 
-  /**
-   * Helper used by message-based API for profile updates.
-   */
   async updateProfile(
     id: string,
     updates: Partial<User>,
@@ -167,12 +169,9 @@ export class UsersService implements OnModuleInit {
     (user as any).updatedAt = new Date();
     await user.save();
 
-    return this.toResponse(user);
+    return this.toUserResponse(user);
   }
 
-  /**
-   * Minimal login helper for message-based patterns (not used by Auth microservice).
-   */
   async login(data: {
     email: string;
     password: string;
@@ -188,11 +187,88 @@ export class UsersService implements OnModuleInit {
       throw new NotFoundException('Invalid credentials');
     }
 
-    const userCopy: any = this.toResponse(user);
+    const userCopy: any = this.toUserResponse(user);
     return { access_token: 'fake-jwt-token', user: userCopy } as any;
   }
 
-  private toResponse(
+  async registerShop(data: RegisterShopRequest): Promise<ShopInterface> {
+    const shop = await this.shopModel.findOne({ ownerId: data.ownerId }).exec();
+    if (shop) {
+      throw new RpcException({
+        code: status.ALREADY_EXISTS,
+        message: 'Shop already exists',
+      });
+    }
+    const newShop = await this.shopModel.create({
+      shopName: data.shopName,
+      bussinessEmail: data.bussinessEmail,
+      warehouseAddress: data.warehouseAddress,
+      logo: data.logo,
+      ownerId: data.ownerId,
+      status: ShopStatus.PENDING,
+    });
+    return this.toShopResponse(newShop);
+  }
+  
+  async getShopByUserId(userId: string): Promise<ShopInterface> {
+    const shop = await this.shopModel.findOne({ ownerId: userId }).exec();
+    if (!shop) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Shop not found for user',
+      });
+    }
+    return this.toShopResponse(shop);
+  }
+
+  async updateShop(data: UpdateShopRequest): Promise<ShopInterface> {
+    const shop = await this.shopModel.findByIdAndUpdate(data.id, data, { new: true }).exec();
+    if (shop?.ownerId.toString() !== data.ownerId) {
+      throw new RpcException({
+        code: status.PERMISSION_DENIED,
+        message: 'You do not have permission to update this shop',
+      });
+    }
+    if (!shop) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Shop not found',
+      });
+    }
+
+    return this.toShopResponse(shop);
+  }
+
+  async reviewShop(data: ReviewShopRequest): Promise<ShopInterface> {
+    const shop = await this.shopModel.findById(data.id).exec();
+    if (!shop) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Shop not found',
+      });
+    }
+
+    shop.status = data.status;
+    await shop.save();
+    
+    return this.toShopResponse(shop);
+  }
+
+  private toShopResponse(shop: ShopDocument): ShopInterface {
+    return {
+      id: shop._id.toString(),
+      shopName: shop.shopName,
+      bussinessEmail: shop.bussinessEmail,
+      warehouseAddress: shop.warehouseAddress,
+      logo: shop.logo,
+      ownerId: shop.ownerId,
+      status: shop.status,
+      createdAt: shop.createdAt?.toISOString() ?? '',
+      updatedAt: shop.updatedAt?.toISOString() ?? '',
+    };
+  }
+
+  private toUserResponse(
     user: UserDocument,
     includePasswordHash = false,
   ): UserInterface {

@@ -6,7 +6,9 @@ import {
   Min,
   MinLength,
   IsNotEmpty,
+  IsInt,
 } from 'class-validator';
+import { Type } from 'class-transformer';
   
 export class CreateProductDto {
   @IsString()
@@ -18,6 +20,7 @@ export class CreateProductDto {
   @IsNotEmpty()
   description: string;
 
+  @Type(() => Number)
   @IsNumber()
   @Min(0)
   price: number;
@@ -26,14 +29,10 @@ export class CreateProductDto {
   @IsNotEmpty()
   category: string;
 
-  @IsNumber()
+  @Type(() => Number)
+  @IsInt()
   @Min(0)
   stock: number;
-
-  @IsArray()
-  @IsString({ each: true })
-  @IsOptional()
-  images?: string[];
 }
   
 export class UpdateProductDto {
@@ -46,6 +45,7 @@ export class UpdateProductDto {
   @IsOptional()
   description?: string;
 
+  @Type(() => Number)
   @IsNumber()
   @IsOptional()
   @Min(0)
@@ -55,15 +55,11 @@ export class UpdateProductDto {
   @IsOptional()
   category?: string;
 
-  @IsNumber()
+  @Type(() => Number)
+  @IsInt()
   @IsOptional()
   @Min(0)
   stock?: number;
-
-  @IsArray()
-  @IsString({ each: true })
-  @IsOptional()
-  images?: string[];
 }
   
   

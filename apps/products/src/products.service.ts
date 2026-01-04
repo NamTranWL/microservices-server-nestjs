@@ -99,6 +99,8 @@ export class ProductsService {
       });
     }
 
+    console.log(data);
+
     // Update fields
     if (data.name !== undefined) product.name = data.name;
     if (data.description !== undefined) product.description = data.description;

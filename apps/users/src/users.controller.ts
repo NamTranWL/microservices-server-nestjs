@@ -6,7 +6,12 @@ import type {
   FindByEmailRequest,
   FindByIdRequest,
   LoginRequest,
+  Shop,
   User,
+  RegisterShopRequest,
+  UpdateShopRequest,
+  GetShopByUserIdRequest,
+  ReviewShopRequest,
 } from '@app/common';
 
 @Controller()
@@ -68,6 +73,26 @@ export class UsersController {
   @GrpcMethod('UsersService', 'CreateUser')
   async CreateUser(data: CreateUserRequest): Promise<User> {
     return await this.usersService.createUser(data);
+  }
+
+  @GrpcMethod('UsersService', 'RegisterShop')
+  async RegisterShop(data: RegisterShopRequest): Promise<Shop> {
+    return await this.usersService.registerShop(data);
+  }
+
+  @GrpcMethod('UsersService', 'GetShop')
+  async GetShop(data: GetShopByUserIdRequest): Promise<Shop> {
+    return await this.usersService.getShopByUserId(data.userId);
+  }
+
+  @GrpcMethod('UsersService', 'UpdateShop')
+  async UpdateShop(data: UpdateShopRequest): Promise<Shop> {
+    return await this.usersService.updateShop(data);
+  }
+
+  @GrpcMethod('UsersService', 'ReviewShop')
+  async ReviewShop(data: ReviewShopRequest): Promise<Shop> {
+    return await this.usersService.reviewShop(data);
   }
 
   @GrpcMethod('UsersService', 'FindByEmail')

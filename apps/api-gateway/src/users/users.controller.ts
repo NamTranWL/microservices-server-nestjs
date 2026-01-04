@@ -1,0 +1,116 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Request,
+  BadRequestException,
+  UseInterceptors,
+  UploadedFile,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Auth } from '../auth/auth.decorator';
+import { UserRole } from '@app/common/enums/user-role.enum';
+import { UsersService } from './users.service';
+import {
+  RegisterShopDto,
+  UpdateShopDto,
+  ReviewShopDto,
+} from './users.dto';
+import { ShopStatus, UpdateShopRequest } from '@app/common/types/user.pb';
+import { CloudinaryService } from '@app/common';
+
+@Controller('shops')
+export class UsersController {
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
+
+  @Post()
+  @UseInterceptors(FileInterceptor('logo'))
+  async registerShop(
+    @Body() body: RegisterShopDto,
+    @Request() req: any,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    const ownerId = req.user.id;
+    let logoUrl = '';
+
+    // Upload logo to Cloudinary if provided
+    if (file) {
+      const uploadResult = await this.cloudinaryService.uploadImage(
+        file,
+        'shops',
+      );
+      logoUrl = uploadResult.secure_url;
+    } else {
+      throw new BadRequestException('Logo is required');
+    }
+
+    return this.usersService.registerShop({
+      ...body,
+      logo: logoUrl,
+      ownerId,
+    });
+  }
+
+  @Get('my-shop')
+  async getMyShop(@Request() req: any) {
+    const userId = req.user.id;
+    return this.usersService.getShopByUserId({ userId });
+  }
+
+  @Get('user/:userId')
+  async getShopByUserId(@Param('userId') userId: string) {
+    return this.usersService.getShopByUserId({ userId });
+  }
+
+  @Put(':id')
+  @UseInterceptors(FileInterceptor('images'))
+  async updateShop(
+    @Param('id') id: string,
+    @Body() body: UpdateShopDto,
+    @Request() req: any,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    const ownerId = req.user.id;
+
+    let updateData: UpdateShopRequest = {...body, ownerId};
+    // Upload logo to Cloudinary if provided
+    if (file) {
+      const uploadResult = await this.cloudinaryService.uploadImage(
+        file,
+        'shops',
+      );
+      updateData.logo = uploadResult.secure_url;
+    }
+
+    return this.usersService.updateShop(updateData);
+  }
+
+  @Post('review/:id')
+  @Auth(UserRole.ADMIN)
+  async reviewShop(
+    @Param('id') id: string,
+    @Body() body: ReviewShopDto,
+  ) {
+    // Validate status chỉ cho phép ACTIVE hoặc REJECTED
+    if (
+      body.status !== ShopStatus.ACTIVE &&
+      body.status !== ShopStatus.REJECTED
+    ) {
+      throw new BadRequestException(
+        'Status must be ACTIVE or REJECTED',
+      );
+    }
+
+    return this.usersService.reviewShop({
+      id,
+      status: body.status,
+    });
+  }
+}
+
