@@ -31,6 +31,85 @@
 $ pnpm install
 ```
 
+## Environment Variables
+
+Create a `.env` file in the root directory with the following variables:
+
+```env
+# Database
+MONGO_URI=mongodb://localhost:27017/microservices
+
+# JWT
+JWT_SECRET=your_jwt_secret_key_here
+JWT_EXPIRES_IN=3h
+
+# Email Configuration
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USER=your_email@gmail.com
+MAIL_PASSWORD=your_email_password
+MAIL_FROM=noreply@example.com
+
+# Cloudinary Configuration (for image uploads)
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+```
+
+### Cloudinary Setup
+
+1. Sign up for a free account at [Cloudinary](https://cloudinary.com/)
+2. Get your credentials from the Dashboard
+3. Add them to your `.env` file
+
+## Image Upload with Cloudinary
+
+This project uses Cloudinary for image storage. You can upload images in two ways:
+
+### 1. Upload images separately
+
+```bash
+POST /upload/images
+Content-Type: multipart/form-data
+Authorization: Bearer <token>
+
+Body: form-data
+  - images: [file1, file2, ...] (max 10 images)
+```
+
+Response:
+```json
+{
+  "success": true,
+  "images": [
+    {
+      "url": "https://res.cloudinary.com/...",
+      "publicId": "products/...",
+      "width": 1920,
+      "height": 1080
+    }
+  ]
+}
+```
+
+### 2. Upload images when creating a product
+
+```bash
+POST /products
+Content-Type: multipart/form-data
+Authorization: Bearer <token>
+
+Body: form-data
+  - name: "Product Name"
+  - description: "Description"
+  - price: 100
+  - category: "Category"
+  - stock: 10
+  - images: [file1, file2, ...] (optional, max 10 images)
+```
+
+**Supported image formats:** JPEG, PNG, JPG, WEBP
+
 ## Compile and run the project
 
 ```bash

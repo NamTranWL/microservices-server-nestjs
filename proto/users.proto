@@ -10,6 +10,18 @@ message User {
   string passwordHash = 5;  
 }
 
+message Shop {
+  string id = 1;
+  string shopName = 2;
+  string bussinessEmail = 3;
+  string warehouseAddress = 4;
+  string logo = 5;
+  string ownerId = 6;
+  string status = 7;
+  string createdAt = 8;
+  string updatedAt = 9;
+}
+
 message CreateUserRequest {
   string email = 1;
   string password = 2; 
@@ -39,10 +51,40 @@ message ActivateAccountResponse {
   string message = 2;
 }
 
+message RegisterShopRequest {
+  string shopName = 1;
+  string bussinessEmail = 2;
+  string warehouseAddress = 3;
+  string logo = 4;
+  string ownerId = 5;
+}
+
+message GetShopByUserIdRequest {
+  string userId = 1;
+}
+
+message UpdateShopRequest {
+  string id = 1;
+  string shopName = 2;
+  string bussinessEmail = 3;
+  string warehouseAddress = 4;
+  string logo = 5;
+  string ownerId = 6;
+}
+
+message ReviewShopRequest {
+  string id = 1;
+  string status = 2;
+}
+
 service UsersService {
   rpc CreateUser (CreateUserRequest) returns (User);
   rpc FindByEmail (FindByEmailRequest) returns (User);
   rpc FindById (FindByIdRequest) returns (User);
   rpc UpdateRole (UpdateRoleRequest) returns (User);
   rpc ActivateAccount (ActivateAccountRequest) returns (ActivateAccountResponse);
+  rpc RegisterShop (RegisterShopRequest) returns (Shop);
+  rpc GetShop (GetShopByUserIdRequest) returns (Shop);
+  rpc UpdateShop (UpdateShopRequest) returns (Shop);
+  rpc ReviewShop (ReviewShopRequest) returns (Shop);
 }

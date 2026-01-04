@@ -4,6 +4,17 @@ import { UserRole } from '../enums/user-role.enum';
 export const USERS_SERVICE_NAME = 'UsersService';
 export const USERS_PAKAGE = 'users';
 
+export enum AddressType {
+  HOME = 'home',
+  OFFICE = 'office',
+}
+
+export enum ShopStatus {
+  PENDING = 'pending',
+  ACTIVE = 'active',
+  REJECTED = 'rejected',
+}
+
 export interface CreateUserRequest {
   email: string;
   password: string;
@@ -22,6 +33,45 @@ export interface FindByIdRequest {
 export interface UpdateRoleRequest {
   id: string;
   role: UserRole;
+}
+
+export interface Shop {
+  id: string;
+  shopName: string;
+  bussinessEmail: string;
+  warehouseAddress: string;
+  logo: string;
+  ownerId: string;
+  status: ShopStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+
+export interface RegisterShopRequest {
+  shopName: string;
+  bussinessEmail: string;
+  warehouseAddress: string;
+  logo: string;
+  ownerId: string;
+}
+
+export interface GetShopByUserIdRequest {
+  userId: string;
+}
+
+export interface UpdateShopRequest {
+  id: string;
+  shopName?: string;
+  bussinessEmail?: string;
+  warehouseAddress?: string;
+  logo?: string;
+  ownerId: string;
+}
+
+export interface ReviewShopRequest {
+  id: string;
+  status: ShopStatus;
 }
 
 export interface User {
@@ -49,4 +99,8 @@ export interface UsersServiceGrpc {
   ActivateAccount(
     data: ActivateAccountRequest,
   ): Observable<ActivateAccountResponse>;
+  RegisterShop(data: RegisterShopRequest): Observable<Shop>;
+  GetShop(data: GetShopByUserIdRequest): Observable<Shop>;
+  UpdateShop(data: UpdateShopRequest): Observable<Shop>;
+  ReviewShop(data: ReviewShopRequest): Observable<Shop>;
 }
