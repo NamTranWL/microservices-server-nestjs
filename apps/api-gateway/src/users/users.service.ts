@@ -16,8 +16,17 @@ import {
   type UpdateShopRequest,
   type GetShopByUserIdRequest,
   type ReviewShopRequest,
+  type UpdateProfileRequest,
   type Shop,
+  type User,
+  type Address,
+  type CreateAddressRequest,
+  type UpdateAddressRequest,
+  type GetAddressByIdRequest,
+  type GetAddressesByUserIdRequest,
+  type DeleteAddressRequest,
   USERS_SERVICE_NAME,
+  GetProfileRequest,
 } from '@app/common/types/user.pb';
 
 interface GrpcError {
@@ -67,6 +76,68 @@ export class UsersService implements OnModuleInit {
   async reviewShop(data: ReviewShopRequest): Promise<Shop> {
     try {
       return await lastValueFrom(this.usersService.ReviewShop(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async updateProfile(data: UpdateProfileRequest): Promise<User> {
+    try {
+      return await lastValueFrom(this.usersService.UpdateProfile(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async getProfile(data: GetProfileRequest): Promise<User> {
+    try {
+      return await lastValueFrom(this.usersService.GetProfile(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async createAddress(data: CreateAddressRequest): Promise<Address> {
+    try {
+      return await lastValueFrom(this.usersService.CreateAddress(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async getAddressById(data: GetAddressByIdRequest): Promise<Address> {
+    try {
+      return await lastValueFrom(this.usersService.GetAddressById(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async getAddressesByUserId(
+    data: GetAddressesByUserIdRequest,
+  ): Promise<{ addresses: Address[] }> {
+    try {
+      return await lastValueFrom(
+        this.usersService.GetAddressesByUserId(data),
+      );
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async updateAddress(data: UpdateAddressRequest): Promise<Address> {
+    try {
+      return await lastValueFrom(this.usersService.UpdateAddress(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async deleteAddress(
+    data: DeleteAddressRequest,
+  ): Promise<{ success: boolean; message: string }> {
+    try {
+      return await lastValueFrom(this.usersService.DeleteAddress(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }

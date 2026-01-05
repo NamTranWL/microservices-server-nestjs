@@ -32,6 +32,33 @@ export class User {
 
   @Prop({ required: false })
   lastActivationResendAt?: Date;
+
+  @Prop({ required: false, trim: true })
+  fullName?: string;
+
+  @Prop({ required: false, trim: true })
+  nickname?: string;
+
+  @Prop({ required: false })
+  dob_day?: string;
+
+  @Prop({ required: false })
+  dob_month?: string;
+
+  @Prop({ required: false })
+  dob_year?: string;
+
+  @Prop({ required: false })
+  gender?: string;
+
+  @Prop({ required: false })
+  nationality?: string;
+
+  @Prop({ required: false })
+  phone?: string;
+
+  @Prop({ required: false })
+  avatar?: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

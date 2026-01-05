@@ -5,8 +5,9 @@ import {
   MinLength,
   IsEmail,
   IsEnum,
+  Matches,
 } from 'class-validator';
-import { ShopStatus } from '@app/common/types/user.pb';
+import { ShopStatus, AddressType } from '@app/common/types/user.pb';
 
 export class RegisterShopDto {
   @IsString()
@@ -21,9 +22,6 @@ export class RegisterShopDto {
   @IsString()
   @IsNotEmpty()
   warehouseAddress: string;
-
-  // Logo will be uploaded as file, not in body
-  logo?: string;
 }
 
 export class UpdateShopDto {
@@ -39,10 +37,6 @@ export class UpdateShopDto {
   @IsString()
   @IsOptional()
   warehouseAddress?: string;
-
-  @IsString()
-  @IsOptional()
-  logo?: string;
 }
 
 export class ReviewShopDto {
@@ -51,3 +45,124 @@ export class ReviewShopDto {
   status: ShopStatus;
 }
 
+export class UpdateProfileDto {
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  fullName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  nickname?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  dob_day?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  dob_month?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  dob_year?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  gender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  nationality?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  phone?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(3)
+  avatar?: string;
+}
+
+export class CreateAddressDto {
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(2)
+  name: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^(0|\+84)[0-9]{9,10}$/, {
+    message: 'Phone number must be a valid Vietnamese phone number',
+  })
+  phone: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(2)
+  city: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(2)
+  district: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(2)
+  ward: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(2)
+  street: string;
+
+  @IsEnum(AddressType)
+  type: AddressType;
+}
+
+export class UpdateAddressDto {
+  @IsString()
+  @IsOptional()
+  @MinLength(2)
+  name?: string;
+
+  @IsString()
+  @IsOptional()
+  @Matches(/^(0|\+84)[0-9]{9,10}$/, {
+    message: 'Phone number must be a valid Vietnamese phone number',
+  })
+  phone?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(2)
+  city?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(2)
+  district?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(2)
+  ward?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(2)
+  street?: string;
+
+  @IsEnum(AddressType)
+  @IsOptional()
+  type?: AddressType;
+}

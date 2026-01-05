@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
-import { UsersController } from './users.controller';
+import { UsersShopController } from './users-shop.controller';
+import { UsersProfileController } from './users-profile.controller';
+import { UsersAddressController } from './users-address.controller';
 import { UsersService } from './users.service';
 import { CloudinaryModule } from '@app/common';
 
@@ -24,7 +26,11 @@ import { CloudinaryModule } from '@app/common';
     ]),
     CloudinaryModule,
   ],
-  controllers: [UsersController],
+  controllers: [
+    UsersShopController,
+    UsersProfileController,
+    UsersAddressController,
+  ],
   providers: [UsersService],
 })
 export class UsersHttpModule {}

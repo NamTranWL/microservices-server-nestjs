@@ -25,6 +25,13 @@ import type {
   Shop as ShopInterface,
   UpdateShopRequest,
   ReviewShopRequest,
+  UpdateProfileRequest,
+  Address as AddressInterface,
+  CreateAddressRequest,
+  UpdateAddressRequest,
+  GetAddressByIdRequest,
+  GetAddressesByUserIdRequest,
+  DeleteAddressRequest,
 } from '@app/common/types/user.pb';
 import { ShopStatus } from '@app/common/types/user.pb';
 import type {
@@ -172,6 +179,33 @@ export class UsersService implements OnModuleInit {
     return this.toUserResponse(user);
   }
 
+  async updateProfileFromRequest(
+    data: UpdateProfileRequest,
+  ): Promise<UserInterface> {
+    const user = await this.userModel.findById(data.id).exec();
+    if (!user) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'User not found',
+      });
+    }
+
+    // Only update fields that are provided
+    if (data.fullName !== undefined) user.fullName = data.fullName;
+    if (data.nickname !== undefined) user.nickname = data.nickname;
+    if (data.dob_day !== undefined) user.dob_day = data.dob_day;
+    if (data.dob_month !== undefined) user.dob_month = data.dob_month;
+    if (data.dob_year !== undefined) user.dob_year = data.dob_year;
+    if (data.gender !== undefined) user.gender = data.gender;
+    if (data.nationality !== undefined) user.nationality = data.nationality;
+    if (data.phone !== undefined) user.phone = data.phone;
+    if (data.avatar !== undefined) user.avatar = data.avatar;
+
+    await user.save();
+
+    return this.toUserResponse(user);
+  }
+
   async login(data: {
     email: string;
     password: string;
@@ -278,6 +312,15 @@ export class UsersService implements OnModuleInit {
       name: user.name,
       role: user.role,
       passwordHash: includePasswordHash ? user.passwordHash : undefined,
+      fullName: user.fullName,
+      nickname: user.nickname,
+      dob_day: user.dob_day,
+      dob_month: user.dob_month,
+      dob_year: user.dob_year,
+      gender: user.gender,
+      nationality: user.nationality,
+      phone: user.phone,
+      avatar: user.avatar,
     };
   }
 
@@ -299,5 +342,98 @@ export class UsersService implements OnModuleInit {
     await user.save();
 
     return { success: true, message: 'Account activated' };
+  }
+
+  async createAddress(data: CreateAddressRequest): Promise<AddressInterface> {
+    const newAddress = await this.addressModel.create({
+      name: data.name,
+      phone: data.phone,
+      city: data.city,
+      district: data.district,
+      ward: data.ward,
+      street: data.street,
+      type: data.type,
+      userId: data.userId,
+    });
+    return this.toAddressResponse(newAddress);
+  }
+
+  async getAddressById(data: GetAddressByIdRequest): Promise<AddressInterface> {
+    const address = await this.addressModel
+      .findOne({ _id: data.id, userId: data.userId })
+      .exec();
+    if (!address) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Address not found',
+      });
+    }
+    return this.toAddressResponse(address);
+  }
+
+  async getAddressesByUserId(
+    data: GetAddressesByUserIdRequest,
+  ): Promise<{ addresses: AddressInterface[] }> {
+    const addresses = await this.addressModel
+      .find({ userId: data.userId })
+      .exec();
+    return {
+      addresses: addresses.map((addr) => this.toAddressResponse(addr)),
+    };
+  }
+
+  async updateAddress(data: UpdateAddressRequest): Promise<AddressInterface> {
+    const address = await this.addressModel
+      .findOne({ _id: data.id, userId: data.userId })
+      .exec();
+    if (!address) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Address not found',
+      });
+    }
+
+    // Only update fields that are provided
+    if (data.name !== undefined) address.name = data.name;
+    if (data.phone !== undefined) address.phone = data.phone;
+    if (data.city !== undefined) address.city = data.city;
+    if (data.district !== undefined) address.district = data.district;
+    if (data.ward !== undefined) address.ward = data.ward;
+    if (data.street !== undefined) address.street = data.street;
+    if (data.type !== undefined) address.type = data.type;
+
+    await address.save();
+    return this.toAddressResponse(address);
+  }
+
+  async deleteAddress(
+    data: DeleteAddressRequest,
+  ): Promise<{ success: boolean; message: string }> {
+    const address = await this.addressModel
+      .findOne({ _id: data.id, userId: data.userId })
+      .exec();
+    if (!address) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Address not found',
+      });
+    }
+
+    await this.addressModel.deleteOne({ _id: data.id }).exec();
+    return { success: true, message: 'Address deleted successfully' };
+  }
+
+  private toAddressResponse(address: AddressDocument): AddressInterface {
+    return {
+      id: address._id.toString(),
+      name: address.name,
+      phone: address.phone,
+      city: address.city,
+      district: address.district,
+      ward: address.ward,
+      street: address.street,
+      type: address.type,
+      userId: address.userId.toString(),
+    };
   }
 }
