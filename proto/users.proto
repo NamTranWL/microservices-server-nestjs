@@ -8,16 +8,19 @@ message User {
   string name = 3;
   string role = 4;        
   string passwordHash = 5;
-  string fullName = 6;
-  string nickname = 7;
-  string dob_day = 8;
-  string dob_month = 9;
-  string dob_year = 10;
-  string gender = 11;
-  string nationality = 12;
-  string phone = 13;
-  string avatar = 14;
-  string defaultAddressId = 15;
+  bool isActive = 6;
+  string fullName = 7;
+  string nickname = 8;
+  string dob_day = 9;
+  string dob_month = 10;
+  string dob_year = 11;
+  string gender = 12;
+  string nationality = 13;
+  string phone = 14;
+  string avatar = 15;
+  string defaultAddressId = 16;
+  string createdAt = 17;
+  string updatedAt = 18;
 }
 
 message Shop {

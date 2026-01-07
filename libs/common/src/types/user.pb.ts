@@ -79,6 +79,7 @@ export interface User {
   email: string;
   name: string;
   role: UserRole;
+  isActive: boolean;
   passwordHash?: string;
   fullName?: string;
   nickname?: string;
@@ -90,6 +91,8 @@ export interface User {
   phone?: string;
   avatar?: string;
   defaultAddressId?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ActivateAccountRequest {

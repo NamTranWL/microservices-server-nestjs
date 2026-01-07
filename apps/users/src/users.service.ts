@@ -332,6 +332,7 @@ export class UsersService implements OnModuleInit {
       email: user.email,
       name: user.name,
       role: user.role,
+      isActive: user.isActive,
       passwordHash: includePasswordHash ? user.passwordHash : undefined,
       fullName: user.fullName,
       nickname: user.nickname,
@@ -343,6 +344,8 @@ export class UsersService implements OnModuleInit {
       phone: user.phone,
       avatar: user.avatar,
       defaultAddressId: user.defaultAddressId?.toString(),
+      createdAt: user.createdAt?.toISOString() ?? '',
+      updatedAt: user.updatedAt?.toISOString() ?? '',
     };
   }
 
