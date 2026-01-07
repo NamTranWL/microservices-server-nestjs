@@ -68,6 +68,9 @@ export class User {
     index: true,
   })
   defaultAddressId?: string;
+
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
