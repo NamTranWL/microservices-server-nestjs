@@ -20,6 +20,7 @@ import type {
   GetAddressByIdRequest,
   GetAddressesByUserIdRequest,
   DeleteAddressRequest,
+  GetAddressesByUserIdResponse,
 } from '@app/common';
 
 @Controller()
@@ -144,8 +145,11 @@ export class UsersController {
   @GrpcMethod('UsersService', 'GetAddressesByUserId')
   async GetAddressesByUserId(
     data: GetAddressesByUserIdRequest,
-  ): Promise<{ addresses: Address[] }> {
-    return await this.usersService.getAddressesByUserId(data);
+  ): Promise<GetAddressesByUserIdResponse> {
+
+    const addresses = await this.usersService.getAddressesByUserId(data);
+    console.log("addresses", addresses);
+    return addresses;
   }
 
   @GrpcMethod('UsersService', 'UpdateAddress')

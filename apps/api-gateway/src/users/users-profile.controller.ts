@@ -22,7 +22,7 @@ export class UsersProfileController {
     private readonly cloudinaryService: CloudinaryService,
   ) {}
 
-  @Get()
+  @Get('my-profile')
   @Auth()
   async getProfile(@Req() req: any): Promise<User> {
     return this.usersService.getProfile({ id: req.user.id });
@@ -32,7 +32,7 @@ export class UsersProfileController {
   @Auth()
   @UseInterceptors(FileInterceptor('avatar'))
   async updateProfile(
-    @Body() body: UpdateProfileDto, 
+    @Body() body: UpdateProfileDto,     
     @Req() req: any,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<User> {

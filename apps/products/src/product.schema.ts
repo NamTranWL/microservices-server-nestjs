@@ -24,13 +24,22 @@ export class Product {
   @Prop({ type: [String], default: [] })
   images: string[];
 
+  @Prop({ type: String })
+  thumbnailUrl: string;
+
   @Prop({
     required: true,
     type: MongooseSchema.Types.ObjectId,
     ref: 'User',
     index: true,
   })
-  shopOwnerId: string;  
+  shopOwnerId: string;
+
+  @Prop({ min: 0, max: 5, default: 0 })
+  rating: number;
+
+  @Prop({ min: 0, max: 100, default: 0 })
+  discount: number;
 
   createdAt?: Date;
   updatedAt?: Date;

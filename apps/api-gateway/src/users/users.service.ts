@@ -1,15 +1,10 @@
 import {
   Inject,
   Injectable,
-  Logger,
   OnModuleInit,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
-import { status as GrpcStatus } from '@grpc/grpc-js';
 import {
   type UsersServiceGrpc,
   type RegisterShopRequest,
@@ -25,24 +20,24 @@ import {
   type GetAddressByIdRequest,
   type GetAddressesByUserIdRequest,
   type DeleteAddressRequest,
+  type GetAddressesByUserIdResponse,
   USERS_SERVICE_NAME,
   GetProfileRequest,
 } from '@app/common/types/user.pb';
-
-interface GrpcError {
-  code?: number;
-  details?: string;
-  message?: string;
-}
+import { BaseGatewayService, type GrpcError } from '@app/common';
 
 @Injectable()
-export class UsersService implements OnModuleInit {
-  private readonly logger = new Logger(UsersService.name);
+export class UsersService
+  extends BaseGatewayService
+  implements OnModuleInit
+{
   private usersService: UsersServiceGrpc;
 
   constructor(
     @Inject('USERS_PACKAGE') private readonly usersClient: ClientGrpc,
-  ) {}
+  ) {
+    super(UsersService.name);
+  }
 
   onModuleInit(): void {
     this.usersService =
@@ -115,11 +110,13 @@ export class UsersService implements OnModuleInit {
 
   async getAddressesByUserId(
     data: GetAddressesByUserIdRequest,
-  ): Promise<{ addresses: Address[] }> {
+  ): Promise<GetAddressesByUserIdResponse> {
     try {
-      return await lastValueFrom(
+      const addresses = await lastValueFrom(
         this.usersService.GetAddressesByUserId(data),
       );
+      console.log("addresses", addresses);
+      return addresses;
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
@@ -140,28 +137,6 @@ export class UsersService implements OnModuleInit {
       return await lastValueFrom(this.usersService.DeleteAddress(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
-    }
-  }
-
-  private handleGrpcError(error: GrpcError): never {
-    const code = error?.code;
-    const message = error?.details || error?.message || 'Unknown error';
-
-    this.logger.error(`gRPC error: ${code} - ${message}`);
-
-    switch (code) {
-      case GrpcStatus.NOT_FOUND:
-        throw new NotFoundException(message);
-      case GrpcStatus.INVALID_ARGUMENT:
-        throw new BadRequestException(message);
-      case GrpcStatus.PERMISSION_DENIED:
-        throw new ForbiddenException(message);
-      case GrpcStatus.ALREADY_EXISTS:
-        throw new BadRequestException(message);
-      case GrpcStatus.FAILED_PRECONDITION:
-        throw new BadRequestException(message);
-      default:
-        throw new BadRequestException(message);
     }
   }
 }

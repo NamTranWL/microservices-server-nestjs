@@ -10,9 +10,12 @@ message Product {
   string category = 5;
   int32 stock = 6;
   repeated string images = 7;
-  string shopOwnerId = 8;
-  string createdAt = 9;
-  string updatedAt = 10;
+  string thumbnailUrl = 8;
+  string shopOwnerId = 9;
+  double rating = 10;
+  double discount = 11;
+  string createdAt = 12;
+  string updatedAt = 13;
 }
 
 message CreateProductRequest {
@@ -22,7 +25,9 @@ message CreateProductRequest {
   string category = 4;
   int32 stock = 5;
   repeated string images = 6;
-  string shopOwnerId = 7;
+  string thumbnailUrl = 7;
+  string shopOwnerId = 8;
+  double discount = 9;
 }
 
 message UpdateProductRequest {
@@ -33,7 +38,14 @@ message UpdateProductRequest {
   string category = 5;
   int32 stock = 6;
   repeated string images = 7;
-  string shopOwnerId = 8;
+  string thumbnailUrl = 8;
+  string shopOwnerId = 9;
+  double discount = 10;
+}
+
+message UpdateProductRatingRequest {
+  string productId = 1;
+  double rating = 2;
 }
 
 message GetProductRequest {
@@ -81,5 +93,6 @@ service ProductsService {
   rpc DeleteProduct (DeleteProductRequest) returns (DeleteProductResponse);
   rpc ListProducts (ListProductsRequest) returns (ListProductsResponse);
   rpc GetProductsByShop (GetProductsByShopRequest) returns (GetProductsByShopResponse);
+  rpc UpdateProductRating (UpdateProductRatingRequest) returns (Product);
 }
 

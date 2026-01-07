@@ -17,6 +17,7 @@ message User {
   string nationality = 12;
   string phone = 13;
   string avatar = 14;
+  string defaultAddressId = 15;
 }
 
 message Shop {
@@ -97,6 +98,7 @@ message UpdateProfileRequest {
   string nationality = 8;
   string phone = 9;
   string avatar = 10;
+  string defaultAddressId = 11;
 }
 
 message GetProfileRequest {

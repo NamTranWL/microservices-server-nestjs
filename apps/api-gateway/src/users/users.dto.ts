@@ -90,6 +90,10 @@ export class UpdateProfileDto {
   @IsOptional()
   @MinLength(3)
   avatar?: string;
+
+  @IsString()
+  @IsOptional()
+  defaultAddressId?: string;
 }
 
 export class CreateAddressDto {

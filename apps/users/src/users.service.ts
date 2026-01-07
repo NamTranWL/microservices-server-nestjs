@@ -32,6 +32,7 @@ import type {
   GetAddressByIdRequest,
   GetAddressesByUserIdRequest,
   DeleteAddressRequest,
+  GetAddressesByUserIdResponse,
 } from '@app/common/types/user.pb';
 import { ShopStatus } from '@app/common/types/user.pb';
 import type {
@@ -200,6 +201,26 @@ export class UsersService implements OnModuleInit {
     if (data.nationality !== undefined) user.nationality = data.nationality;
     if (data.phone !== undefined) user.phone = data.phone;
     if (data.avatar !== undefined) user.avatar = data.avatar;
+    
+    // Handle defaultAddressId - validate that address belongs to user
+    if (data.defaultAddressId !== undefined) {
+      if (data.defaultAddressId) {
+        // Validate that the address exists and belongs to the user
+        const address = await this.addressModel
+          .findOne({ _id: data.defaultAddressId, userId: data.id })
+          .exec();
+        if (!address) {
+          throw new RpcException({
+            code: status.NOT_FOUND,
+            message: 'Address not found or does not belong to user',
+          });
+        }
+        user.defaultAddressId = data.defaultAddressId;
+      } else {
+        // Allow clearing the default address
+        user.defaultAddressId = undefined;
+      }
+    }
 
     await user.save();
 
@@ -321,6 +342,7 @@ export class UsersService implements OnModuleInit {
       nationality: user.nationality,
       phone: user.phone,
       avatar: user.avatar,
+      defaultAddressId: user.defaultAddressId?.toString(),
     };
   }
 
@@ -373,7 +395,7 @@ export class UsersService implements OnModuleInit {
 
   async getAddressesByUserId(
     data: GetAddressesByUserIdRequest,
-  ): Promise<{ addresses: AddressInterface[] }> {
+  ): Promise<GetAddressesByUserIdResponse> {
     const addresses = await this.addressModel
       .find({ userId: data.userId })
       .exec();
@@ -417,6 +439,13 @@ export class UsersService implements OnModuleInit {
         code: status.NOT_FOUND,
         message: 'Address not found',
       });
+    }
+
+    // If this address is the default address, clear it from user
+    const user = await this.userModel.findById(data.userId).exec();
+    if (user && user.defaultAddressId?.toString() === data.id) {
+      user.defaultAddressId = undefined;
+      await user.save();
     }
 
     await this.addressModel.deleteOne({ _id: data.id }).exec();

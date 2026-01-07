@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
 
@@ -12,16 +12,26 @@ import type {
 } from '@app/common/types/order.pb';
 import { ORDERS_SERVICE_NAME } from '@app/common/types/order.pb';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
-import type { CreateOrderDto, ListUserOrdersQueryDto, UpdateOrderStatusDto } from './orders.dto';
+import type {
+  CreateOrderDto,
+  ListUserOrdersQueryDto,
+  UpdateOrderStatusDto,
+} from './orders.dto';
+import { BaseGatewayService, type GrpcError } from '@app/common';
 
 @Injectable()
-export class OrdersGatewayService {
+export class OrdersGatewayService
+  extends BaseGatewayService
+  implements OnModuleInit
+{
   private ordersService: OrdersServiceClient;
 
   constructor(
     @Inject('ORDERS_PACKAGE')
     private readonly ordersClient: ClientGrpc,
-  ) {}
+  ) {
+    super(OrdersGatewayService.name);
+  }
 
   onModuleInit() {
     this.ordersService =
@@ -32,47 +42,54 @@ export class OrdersGatewayService {
     user: AuthenticatedUser,
     body: CreateOrderDto,
   ): Promise<Order> {
-    const req: CreateOrderRequest = {
-      userId: user.id,
-      items: body.items.map((i) => ({
-        productId: i.productId,
-        quantity: i.quantity,
-      })),
-      shippingAddress: body.shippingAddress,
-      paymentMethod: body.paymentMethod,
-    };
+    try {
+      const req: CreateOrderRequest = {
+        userId: user.id,
+        items: body.items.map((i) => ({
+          productId: i.productId,
+          quantity: i.quantity,
+        })),
+        shippingAddress: body.shippingAddress,
+        paymentMethod: body.paymentMethod,
+      };
 
-    return await lastValueFrom(this.ordersService.CreateOrder(req));
+      return await lastValueFrom(this.ordersService.CreateOrder(req));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
   }
 
   async listMyOrders(
     user: AuthenticatedUser,
     query: ListUserOrdersQueryDto,
   ): Promise<ListUserOrdersResponse> {
-    const req: ListUserOrdersRequest = {
-      userId: user.id,
-      page: query.page ?? 1,
-      limit: query.limit ?? 10,
-    };
-    return await lastValueFrom(this.ordersService.ListUserOrders(req));
+    try {
+      const req: ListUserOrdersRequest = {
+        userId: user.id,
+        page: query.page ?? 1,
+        limit: query.limit ?? 10,
+      };
+      return await lastValueFrom(this.ordersService.ListUserOrders(req));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
   }
 
-  async getOrder(
-    user: AuthenticatedUser,
-    id: string,
-  ): Promise<Order> {
-    // Authorization checks (owner/admin) can be added later if needed
-    const order = await lastValueFrom(
-      this.ordersService.GetOrder({ id }),
-    );
+  async getOrder(user: AuthenticatedUser, id: string): Promise<Order> {
+    try {
+      // Authorization checks (owner/admin) can be added later if needed
+      const order = await lastValueFrom(this.ordersService.GetOrder({ id }));
 
-    // Basic ownership check: non-admin can only see own orders
-    if (order.userId !== user.id && user.role !== 'admin') {
-      // Let downstream throw permission error in future; for now just return
-      // or later throw ForbiddenException from gateway.
+      // Basic ownership check: non-admin can only see own orders
+      if (order.userId !== user.id && user.role !== 'admin') {
+        // Let downstream throw permission error in future; for now just return
+        // or later throw ForbiddenException from gateway.
+      }
+
+      return order;
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
-
-    return order;
   }
 
   async updateOrderStatus(
@@ -80,12 +97,14 @@ export class OrdersGatewayService {
     id: string,
     body: UpdateOrderStatusDto,
   ): Promise<Order> {
-    const req: UpdateOrderStatusRequest = {
-      id,
-      status: body.status,
-    };
-    return await lastValueFrom(this.ordersService.UpdateOrderStatus(req));
+    try {
+      const req: UpdateOrderStatusRequest = {
+        id,
+        status: body.status,
+      };
+      return await lastValueFrom(this.ordersService.UpdateOrderStatus(req));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
   }
 }
-
-

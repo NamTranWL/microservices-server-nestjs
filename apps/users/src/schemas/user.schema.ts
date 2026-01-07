@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import type { HydratedDocument } from 'mongoose';
+import { Schema as MongooseSchema, type HydratedDocument } from 'mongoose';
+
 
 import { UserRole } from '@app/common/enums/user-role.enum';
 
@@ -59,6 +60,14 @@ export class User {
 
   @Prop({ required: false })
   avatar?: string;
+
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'Address',
+    required: false,
+    index: true,
+  })
+  defaultAddressId?: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

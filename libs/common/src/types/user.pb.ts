@@ -89,6 +89,7 @@ export interface User {
   nationality?: string;
   phone?: string;
   avatar?: string;
+  defaultAddressId?: string;
 }
 
 export interface ActivateAccountRequest {
@@ -111,6 +112,7 @@ export interface UpdateProfileRequest {
   nationality?: string;
   phone?: string;
   avatar?: string;
+  defaultAddressId?: string;
 }
 
 export interface GetProfileRequest {
@@ -161,6 +163,9 @@ export interface GetAddressesByUserIdRequest {
   userId: string;
 }
 
+export interface GetAddressesByUserIdResponse {
+  addresses: Address[];
+}
 export interface DeleteAddressRequest {
   id: string;
   userId: string;
@@ -182,7 +187,7 @@ export interface UsersServiceGrpc {
   GetProfile(data: GetProfileRequest): Observable<User>;
   CreateAddress(data: CreateAddressRequest): Observable<Address>;
   GetAddressById(data: GetAddressByIdRequest): Observable<Address>;
-  GetAddressesByUserId(data: GetAddressesByUserIdRequest): Observable<{ addresses: Address[] }>;
+  GetAddressesByUserId(data: GetAddressesByUserIdRequest): Observable<GetAddressesByUserIdResponse>;
   UpdateAddress(data: UpdateAddressRequest): Observable<Address>;
   DeleteAddress(data: DeleteAddressRequest): Observable<{ success: boolean; message: string }>;
 }

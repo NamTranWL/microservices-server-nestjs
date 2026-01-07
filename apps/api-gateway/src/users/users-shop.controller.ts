@@ -30,6 +30,7 @@ export class UsersShopController {
   ) {}
 
   @Post()
+  @Auth()
   @UseInterceptors(FileInterceptor('logo'))
   async registerShop(
     @Body() body: RegisterShopDto,
@@ -54,22 +55,25 @@ export class UsersShopController {
   }
 
   @Get('my-shop')
+  @Auth()
   async getMyShop(@Request() req: any) {
     const userId = req.user.id;
     return this.usersService.getShopByUserId({ userId });
   }
 
   @Get('user/:userId')
+  @Auth()
   async getShopByUserId(@Param('userId') userId: string) {
     return this.usersService.getShopByUserId({ userId });
   }
 
   @Put(':id')
+  @Auth()
   @UseInterceptors(FileInterceptor('logo'))
   async updateShop(
     @Param('id') id: string,
     @Body() body: UpdateShopDto,
-    @Request() req: any,
+    @Request() req: any,  
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const ownerId = req.user.id;

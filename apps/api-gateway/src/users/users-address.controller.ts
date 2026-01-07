@@ -10,10 +10,7 @@ import {
 } from '@nestjs/common';
 import { Auth } from '../auth/auth.decorator';
 import { UsersService } from './users.service';
-import {
-  CreateAddressDto,
-  UpdateAddressDto,
-} from './users.dto';
+import { CreateAddressDto, UpdateAddressDto } from './users.dto';
 import {
   CreateAddressRequest,
   UpdateAddressRequest,
@@ -21,6 +18,7 @@ import {
   GetAddressesByUserIdRequest,
   DeleteAddressRequest,
   Address,
+  GetAddressesByUserIdResponse,
 } from '@app/common/types/user.pb';
 
 @Controller('users/addresses')
@@ -43,7 +41,9 @@ export class UsersAddressController {
 
   @Get()
   @Auth()
-  async getMyAddresses(@Request() req: any): Promise<{ addresses: Address[] }> {
+  async getMyAddresses(
+    @Request() req: any,
+  ): Promise<GetAddressesByUserIdResponse> {
     const userId = req.user.id;
     const request: GetAddressesByUserIdRequest = { userId };
     return this.usersService.getAddressesByUserId(request);
@@ -87,4 +87,3 @@ export class UsersAddressController {
     return this.usersService.deleteAddress(request);
   }
 }
-
