@@ -6,6 +6,8 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { User, UserSchema } from './schemas/user.schema';
+import { Shop, ShopSchema } from './schemas/shop.schema';
+import { Address, AddressSchema } from './schemas/address.shema';
 
 @Module({
   imports: [
@@ -23,7 +25,11 @@ import { User, UserSchema } from './schemas/user.schema';
         };
       },
     }),
-    MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
+    MongooseModule.forFeature([
+      { name: User.name, schema: UserSchema },
+      { name: Shop.name, schema: ShopSchema },
+      { name: Address.name, schema: AddressSchema },
+    ]),
     ClientsModule.registerAsync([
       {
         name: 'EMAIL_PACKAGE',

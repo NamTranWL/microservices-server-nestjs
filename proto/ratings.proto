@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package ratings;
+
+message Rating {
+  string id = 1;
+  string userId = 2;
+  string productId = 3;
+  string orderId = 4;
+  int32 stars = 5;
+  string comment = 6;
+  string createdAt = 7;
+}
+
+message CreateOrUpdateRatingRequest {
+  string userId = 1;
+  string productId = 2;
+  string orderId = 3;
+  int32 stars = 4;
+  string comment = 5;
+}
+
+message ProductRatingSummary {
+  double averageStars = 1;
+  int32 ratingCount = 2;
+}
+
+message GetProductRatingSummaryRequest {
+  string productId = 1;
+}
+
+message ListProductRatingsRequest {
+  string productId = 1;
+  int32 page = 2;
+  int32 limit = 3;
+}
+
+message ListProductRatingsResponse {
+  repeated Rating ratings = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+service RatingsService {
+  rpc CreateOrUpdateRating (CreateOrUpdateRatingRequest) returns (Rating);
+  rpc GetProductRatingSummary (GetProductRatingSummaryRequest) returns (ProductRatingSummary);
+  rpc ListProductRatings (ListProductRatingsRequest) returns (ListProductRatingsResponse);
+}
+

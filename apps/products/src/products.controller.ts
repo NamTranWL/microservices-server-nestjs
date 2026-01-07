@@ -4,6 +4,7 @@ import { ProductsService } from './products.service';
 import type {
   CreateProductRequest,
   UpdateProductRequest,
+  UpdateProductRatingRequest,
   Product,
   ListProductsRequest,
   ListProductsResponse,
@@ -49,5 +50,10 @@ export class ProductsController {
   @GrpcMethod(PRODUCTS_SERVICE_NAME, 'GetProductsByShop')
   async getProductsByShop(data: GetProductsByShopRequest): Promise<GetProductsByShopResponse> {
     return await this.productsService.findByShop(data.shopOwnerId);
+  }
+
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'UpdateProductRating')
+  async updateProductRating(data: UpdateProductRatingRequest): Promise<Product> {
+    return await this.productsService.updateRating(data.productId, data.rating);
   }
 }

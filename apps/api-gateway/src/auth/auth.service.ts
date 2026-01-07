@@ -4,7 +4,6 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
-  Logger,
   OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -22,10 +21,13 @@ import {
 import type { AuthResponse, AuthServiceGrpc } from '@app/common/types/auth.pb';
 import { AUTH_SERVICE_NAME, USERS_SERVICE_NAME } from '@app/common';
 import type { User, UsersServiceGrpc } from '@app/common/types/user.pb';
+import { BaseGatewayService } from '@app/common';
 
 @Injectable()
-export class AuthGatewayService implements OnModuleInit {
-  private readonly logger = new Logger(AuthGatewayService.name);
+export class AuthGatewayService
+  extends BaseGatewayService
+  implements OnModuleInit
+{
   private authService: AuthServiceGrpc;
   private usersService: UsersServiceGrpc;
 
@@ -35,7 +37,9 @@ export class AuthGatewayService implements OnModuleInit {
 
     @Inject('USERS_PACKAGE')
     private readonly usersClient: ClientGrpc,
-  ) {}
+  ) {
+    super(AuthGatewayService.name);
+  }
 
   onModuleInit(): void {
     this.authService =
@@ -147,56 +151,57 @@ export class AuthGatewayService implements OnModuleInit {
     return 'Unknown error';
   }
 
-  private handleGrpcError(error: any): never {
+  // Override handleGrpcError để sử dụng extractCode và extractMessage riêng
+  protected handleGrpcError(error: any): never {
     const code = this.extractCode(error);
     const details = this.extractMessage(error);
     const lower = details.toLowerCase();
 
     if (code === GrpcStatus.UNAUTHENTICATED) {
       throw new UnauthorizedException(
-        details || 'Invalid credentials - Havent Solved In Auth Service', //send details or log with Auth required
+        details || 'Invalid credentials',
       );
     }
 
     if (code === GrpcStatus.ALREADY_EXISTS) {
       throw new BadRequestException(
-        details || 'Resource already exists - Havent Solved In Auth Service',
+        details || 'Resource already exists',
       );
     }
 
     if (code === GrpcStatus.INVALID_ARGUMENT) {
       throw new BadRequestException(
-        details || 'Invalid request - Havent Solved In Auth Service',
+        details || 'Invalid request',
       );
     }
 
     if (code === GrpcStatus.NOT_FOUND) {
       throw new BadRequestException(
-        details || 'Resource not found - Havent Solved In Auth Service',
+        details || 'Resource not found',
       );
     }
 
     if (code === GrpcStatus.FAILED_PRECONDITION) {
       throw new GoneException(
-        details || 'Link is no longer valid - Havent Solved In Auth Service',
+        details || 'Link is no longer valid',
       );
     }
 
     if (lower.includes('expired')) {
       throw new GoneException(
-        details || 'Link is no longer valid - Havent Solved In Auth Service',
+        details || 'Link is no longer valid',
       );
     }
 
     if (lower.includes('invalid') || lower.includes('bad request')) {
       throw new BadRequestException(
-        details || 'Invalid request - Havent Solved In Auth Service',
+        details || 'Invalid request',
       );
     }
 
     if (lower.includes('exists')) {
       throw new BadRequestException(
-        details || 'Resource already exists - Havent Solved In Auth Service',
+        details || 'Resource already exists',
       );
     }
 

@@ -6,22 +6,13 @@ import {
 } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { status as GrpcStatus } from '@grpc/grpc-js';
+import { throwError } from 'rxjs';
 
-/**
- * Shared gRPC exception filter to convert Nest HttpException (and other errors)
- * into gRPC-friendly RpcException instances with appropriate status codes.
- *
- * Use in microservice bootstrap:
- *
- *   app.useGlobalFilters(new GrpcExceptionsFilter());
- */
 @Catch()
 export class GrpcExceptionsFilter implements ExceptionFilter {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   catch(exception: unknown, _host: ArgumentsHost) {
     if (exception instanceof RpcException) {
-      // Already a gRPC exception → rethrow as-is
-      throw exception;
+      return throwError(() => exception);
     }
 
     let code = GrpcStatus.UNKNOWN;
@@ -33,8 +24,7 @@ export class GrpcExceptionsFilter implements ExceptionFilter {
 
       if (typeof response === 'string') {
         message = response;
-      } else if (response && typeof response === 'object') {
-        // Prefer explicit message field if present, otherwise HttpException.message
+      } else if (typeof response === 'object' && response !== null) {
         message = (response as any).message || exception.message;
       }
 
@@ -54,19 +44,17 @@ export class GrpcExceptionsFilter implements ExceptionFilter {
         case 410:
           code = GrpcStatus.FAILED_PRECONDITION;
           break;
-        default:
-          code = GrpcStatus.UNKNOWN;
       }
 
-      throw new RpcException({ code, message });
+      return throwError(() => new RpcException({ code, message }));
     }
 
     if (exception instanceof Error) {
       message = exception.message;
     }
 
-    throw new RpcException({ code: GrpcStatus.UNKNOWN, message });
+    return throwError(
+      () => new RpcException({ code: GrpcStatus.UNKNOWN, message }),
+    );
   }
 }
-
-

@@ -19,17 +19,18 @@ import {
   UpdateShopDto,
   ReviewShopDto,
 } from './users.dto';
-import { ShopStatus, UpdateShopRequest } from '@app/common/types/user.pb';
+import { RegisterShopRequest, ShopStatus, UpdateShopRequest } from '@app/common/types/user.pb';
 import { CloudinaryService } from '@app/common';
 
-@Controller('shops')
-export class UsersController {
+@Controller('users/shops')
+export class UsersShopController {
   constructor(
     private readonly usersService: UsersService,
     private readonly cloudinaryService: CloudinaryService,
   ) {}
 
   @Post()
+  @Auth()
   @UseInterceptors(FileInterceptor('logo'))
   async registerShop(
     @Body() body: RegisterShopDto,
@@ -37,7 +38,7 @@ export class UsersController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const ownerId = req.user.id;
-    let logoUrl = '';
+    let updateData: RegisterShopRequest = {...body, ownerId};
 
     // Upload logo to Cloudinary if provided
     if (file) {
@@ -45,45 +46,44 @@ export class UsersController {
         file,
         'shops',
       );
-      logoUrl = uploadResult.secure_url;
+      updateData.logo = uploadResult.secure_url;
     } else {
       throw new BadRequestException('Logo is required');
     }
 
-    return this.usersService.registerShop({
-      ...body,
-      logo: logoUrl,
-      ownerId,
-    });
+    return this.usersService.registerShop(updateData);
   }
 
   @Get('my-shop')
+  @Auth()
   async getMyShop(@Request() req: any) {
     const userId = req.user.id;
     return this.usersService.getShopByUserId({ userId });
   }
 
   @Get('user/:userId')
+  @Auth()
   async getShopByUserId(@Param('userId') userId: string) {
     return this.usersService.getShopByUserId({ userId });
   }
 
   @Put(':id')
-  @UseInterceptors(FileInterceptor('images'))
+  @Auth()
+  @UseInterceptors(FileInterceptor('logo'))
   async updateShop(
     @Param('id') id: string,
     @Body() body: UpdateShopDto,
-    @Request() req: any,
+    @Request() req: any,  
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const ownerId = req.user.id;
 
-    let updateData: UpdateShopRequest = {...body, ownerId};
+    let updateData: UpdateShopRequest = {...body, ownerId, id};
     // Upload logo to Cloudinary if provided
     if (file) {
       const uploadResult = await this.cloudinaryService.uploadImage(
         file,
-        'shops',
+        'shops-logo',
       );
       updateData.logo = uploadResult.secure_url;
     }

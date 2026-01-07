@@ -4,6 +4,7 @@ import {
   IsArray,
   IsOptional,
   Min,
+  Max,
   MinLength,
   IsNotEmpty,
   IsInt,
@@ -33,8 +34,15 @@ export class CreateProductDto {
   @IsInt()
   @Min(0)
   stock: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  @Max(100)
+  discount?: number;
 }
-  
+
 export class UpdateProductDto {
   @IsString()
   @IsOptional()
@@ -60,6 +68,13 @@ export class UpdateProductDto {
   @IsOptional()
   @Min(0)
   stock?: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  @Max(100)
+  discount?: number;
 }
   
   

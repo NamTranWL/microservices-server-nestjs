@@ -7,7 +7,17 @@ message User {
   string email = 2;
   string name = 3;
   string role = 4;        
-  string passwordHash = 5;  
+  string passwordHash = 5;
+  string fullName = 6;
+  string nickname = 7;
+  string dob_day = 8;
+  string dob_month = 9;
+  string dob_year = 10;
+  string gender = 11;
+  string nationality = 12;
+  string phone = 13;
+  string avatar = 14;
+  string defaultAddressId = 15;
 }
 
 message Shop {
@@ -77,6 +87,84 @@ message ReviewShopRequest {
   string status = 2;
 }
 
+message UpdateProfileRequest {
+  string id = 1;
+  string fullName = 2;
+  string nickname = 3;
+  string dob_day = 4;
+  string dob_month = 5;
+  string dob_year = 6;
+  string gender = 7;
+  string nationality = 8;
+  string phone = 9;
+  string avatar = 10;
+  string defaultAddressId = 11;
+}
+
+message GetProfileRequest {
+  string id = 1;
+}
+
+message Address {
+  string id = 1;
+  string name = 2;
+  string phone = 3;
+  string city = 4;
+  string district = 5;
+  string ward = 6;
+  string street = 7;
+  string type = 8;
+  string userId = 9;
+  string createdAt = 10;
+  string updatedAt = 11;
+}
+
+message CreateAddressRequest {
+  string name = 1;
+  string phone = 2;
+  string city = 3;
+  string district = 4;
+  string ward = 5;
+  string street = 6;
+  string type = 7;
+  string userId = 8;
+}
+
+message UpdateAddressRequest {
+  string id = 1;
+  string name = 2;
+  string phone = 3;
+  string city = 4;
+  string district = 5;
+  string ward = 6;
+  string street = 7;
+  string type = 8;
+  string userId = 9;
+}
+
+message GetAddressByIdRequest {
+  string id = 1;
+  string userId = 2;
+}
+
+message GetAddressesByUserIdRequest {
+  string userId = 1;
+}
+
+message GetAddressesByUserIdResponse {
+  repeated Address addresses = 1;
+}
+
+message DeleteAddressRequest {
+  string id = 1;
+  string userId = 2;
+}
+
+message DeleteAddressResponse {
+  bool success = 1;
+  string message = 2;
+}
+
 service UsersService {
   rpc CreateUser (CreateUserRequest) returns (User);
   rpc FindByEmail (FindByEmailRequest) returns (User);
@@ -87,4 +175,11 @@ service UsersService {
   rpc GetShop (GetShopByUserIdRequest) returns (Shop);
   rpc UpdateShop (UpdateShopRequest) returns (Shop);
   rpc ReviewShop (ReviewShopRequest) returns (Shop);
+  rpc UpdateProfile (UpdateProfileRequest) returns (User);
+  rpc GetProfile (GetProfileRequest) returns (User);
+  rpc CreateAddress (CreateAddressRequest) returns (Address);
+  rpc GetAddressById (GetAddressByIdRequest) returns (Address);
+  rpc GetAddressesByUserId (GetAddressesByUserIdRequest) returns (GetAddressesByUserIdResponse);
+  rpc UpdateAddress (UpdateAddressRequest) returns (Address);
+  rpc DeleteAddress (DeleteAddressRequest) returns (DeleteAddressResponse);
 }

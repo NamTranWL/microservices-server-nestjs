@@ -1,39 +1,43 @@
 import {
   Inject,
   Injectable,
-  Logger,
   OnModuleInit,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
-import { status as GrpcStatus } from '@grpc/grpc-js';
 import {
   type UsersServiceGrpc,
   type RegisterShopRequest,
   type UpdateShopRequest,
   type GetShopByUserIdRequest,
   type ReviewShopRequest,
+  type UpdateProfileRequest,
   type Shop,
+  type User,
+  type Address,
+  type CreateAddressRequest,
+  type UpdateAddressRequest,
+  type GetAddressByIdRequest,
+  type GetAddressesByUserIdRequest,
+  type DeleteAddressRequest,
+  type GetAddressesByUserIdResponse,
   USERS_SERVICE_NAME,
+  GetProfileRequest,
 } from '@app/common/types/user.pb';
-
-interface GrpcError {
-  code?: number;
-  details?: string;
-  message?: string;
-}
+import { BaseGatewayService, type GrpcError } from '@app/common';
 
 @Injectable()
-export class UsersService implements OnModuleInit {
-  private readonly logger = new Logger(UsersService.name);
+export class UsersService
+  extends BaseGatewayService
+  implements OnModuleInit
+{
   private usersService: UsersServiceGrpc;
 
   constructor(
     @Inject('USERS_PACKAGE') private readonly usersClient: ClientGrpc,
-  ) {}
+  ) {
+    super(UsersService.name);
+  }
 
   onModuleInit(): void {
     this.usersService =
@@ -72,25 +76,67 @@ export class UsersService implements OnModuleInit {
     }
   }
 
-  private handleGrpcError(error: GrpcError): never {
-    const code = error?.code;
-    const message = error?.details || error?.message || 'Unknown error';
+  async updateProfile(data: UpdateProfileRequest): Promise<User> {
+    try {
+      return await lastValueFrom(this.usersService.UpdateProfile(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
 
-    this.logger.error(`gRPC error: ${code} - ${message}`);
+  async getProfile(data: GetProfileRequest): Promise<User> {
+    try {
+      return await lastValueFrom(this.usersService.GetProfile(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
 
-    switch (code) {
-      case GrpcStatus.NOT_FOUND:
-        throw new NotFoundException(message);
-      case GrpcStatus.INVALID_ARGUMENT:
-        throw new BadRequestException(message);
-      case GrpcStatus.PERMISSION_DENIED:
-        throw new ForbiddenException(message);
-      case GrpcStatus.ALREADY_EXISTS:
-        throw new BadRequestException(message);
-      case GrpcStatus.FAILED_PRECONDITION:
-        throw new BadRequestException(message);
-      default:
-        throw new BadRequestException(message);
+  async createAddress(data: CreateAddressRequest): Promise<Address> {
+    try {
+      return await lastValueFrom(this.usersService.CreateAddress(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async getAddressById(data: GetAddressByIdRequest): Promise<Address> {
+    try {
+      return await lastValueFrom(this.usersService.GetAddressById(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async getAddressesByUserId(
+    data: GetAddressesByUserIdRequest,
+  ): Promise<GetAddressesByUserIdResponse> {
+    try {
+      const addresses = await lastValueFrom(
+        this.usersService.GetAddressesByUserId(data),
+      );
+      console.log("addresses", addresses);
+      return addresses;
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async updateAddress(data: UpdateAddressRequest): Promise<Address> {
+    try {
+      return await lastValueFrom(this.usersService.UpdateAddress(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async deleteAddress(
+    data: DeleteAddressRequest,
+  ): Promise<{ success: boolean; message: string }> {
+    try {
+      return await lastValueFrom(this.usersService.DeleteAddress(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
     }
   }
 }
