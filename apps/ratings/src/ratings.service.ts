@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import type { Model } from 'mongoose';
+import type { ClientGrpc } from '@nestjs/microservices';
+import { lastValueFrom } from 'rxjs';
 
 import type {
   CreateOrUpdateRatingRequest,
@@ -11,14 +13,53 @@ import type {
   ProductRatingSummary,
   Rating as RatingMessage,
 } from '@app/common/types/rating.pb';
+import type {
+  ProductsServiceClient,
+  UpdateProductRatingRequest,
+} from '@app/common/types/product.pb';
+import { PRODUCTS_SERVICE_NAME } from '@app/common/types/product.pb';
 import { Rating, RatingDocument } from './schemas/rating.schema';
 
 @Injectable()
-export class RatingsService {
+export class RatingsService implements OnModuleInit {
+  private readonly logger = new Logger(RatingsService.name);
+  private productsService: ProductsServiceClient;
+
   constructor(
     @InjectModel(Rating.name)
     private readonly ratingModel: Model<RatingDocument>,
+    @Inject('PRODUCTS_PACKAGE') private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit(): void {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        PRODUCTS_SERVICE_NAME,
+      );
+  }
+
+  private async updateProductRating(
+    productId: string,
+    rating: number,
+  ): Promise<void> {
+    try {
+      await lastValueFrom(
+        this.productsService.UpdateProductRating({
+          productId,
+          rating,
+        } as UpdateProductRatingRequest),
+      );
+      this.logger.log(
+        `Updated product ${productId} rating to ${rating}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to update product ${productId} rating:`,
+        error,
+      );
+      // Don't throw error, just log it - rating update failure shouldn't break rating creation
+    }
+  }
 
   async createOrUpdate(
     data: CreateOrUpdateRatingRequest,
@@ -50,6 +91,10 @@ export class RatingsService {
         { upsert: true, new: true, setDefaultsOnInsert: true },
       )
       .exec();
+
+    // Calculate and update product rating after rating is created/updated
+    const summary = await this.getProductSummary(data.productId);
+    await this.updateProductRating(data.productId, summary.averageStars);
 
     return this.toMessage(doc);
   }

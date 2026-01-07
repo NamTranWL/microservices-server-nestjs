@@ -11,7 +11,10 @@ export interface Product {
   category: string;
   stock: number;
   images: string[];
+  thumbnailUrl?: string;
   shopOwnerId: string;
+  rating: number;
+  discount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,7 +26,9 @@ export interface CreateProductRequest {
   category: string;
   stock: number;
   images?: string[];
+  thumbnailUrl?: string;
   shopOwnerId: string;
+  discount?: number;
 }
 
 export interface UpdateProductRequest {
@@ -34,7 +39,14 @@ export interface UpdateProductRequest {
   category?: string;
   stock?: number;
   images?: string[];
+  thumbnailUrl?: string;
   shopOwnerId: string;
+  discount?: number;
+}
+
+export interface UpdateProductRatingRequest {
+  productId: string;
+  rating: number;
 }
 
 export interface GetProductRequest {
@@ -84,5 +96,8 @@ export interface ProductsServiceClient {
   GetProductsByShop(
     data: GetProductsByShopRequest,
   ): Observable<GetProductsByShopResponse>;
+  UpdateProductRating(
+    data: UpdateProductRatingRequest,
+  ): Observable<Product>;
 }
 

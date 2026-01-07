@@ -6,7 +6,21 @@ import type {
   FindByEmailRequest,
   FindByIdRequest,
   LoginRequest,
+  Shop,
   User,
+  RegisterShopRequest,
+  UpdateShopRequest,
+  GetShopByUserIdRequest,
+  ReviewShopRequest,
+  UpdateProfileRequest,
+  GetProfileRequest,
+  Address,
+  CreateAddressRequest,
+  UpdateAddressRequest,
+  GetAddressByIdRequest,
+  GetAddressesByUserIdRequest,
+  DeleteAddressRequest,
+  GetAddressesByUserIdResponse,
 } from '@app/common';
 
 @Controller()
@@ -70,6 +84,26 @@ export class UsersController {
     return await this.usersService.createUser(data);
   }
 
+  @GrpcMethod('UsersService', 'RegisterShop')
+  async RegisterShop(data: RegisterShopRequest): Promise<Shop> {
+    return await this.usersService.registerShop(data);
+  }
+
+  @GrpcMethod('UsersService', 'GetShop')
+  async GetShop(data: GetShopByUserIdRequest): Promise<Shop> {
+    return await this.usersService.getShopByUserId(data.userId);
+  }
+
+  @GrpcMethod('UsersService', 'UpdateShop')
+  async UpdateShop(data: UpdateShopRequest): Promise<Shop> {
+    return await this.usersService.updateShop(data);
+  }
+
+  @GrpcMethod('UsersService', 'ReviewShop')
+  async ReviewShop(data: ReviewShopRequest): Promise<Shop> {
+    return await this.usersService.reviewShop(data);
+  }
+
   @GrpcMethod('UsersService', 'FindByEmail')
   async FindByEmail(data: FindByEmailRequest): Promise<User | null> {
     const res = await this.usersService.findByEmail(data.email);
@@ -86,5 +120,47 @@ export class UsersController {
     code: string;
   }): Promise<{ success: boolean; message: string }> {
     return this.usersService.activateAccount(data.code);
+  }
+
+  @GrpcMethod('UsersService', 'GetProfile')
+  async GetProfile(data: GetProfileRequest): Promise <User> {
+    return await this.usersService.findById(data.id);
+  }
+
+  @GrpcMethod('UsersService', 'UpdateProfile')
+  async UpdateProfile(data: UpdateProfileRequest): Promise<User> {
+    return await this.usersService.updateProfileFromRequest(data);
+  }
+
+  @GrpcMethod('UsersService', 'CreateAddress')
+  async CreateAddress(data: CreateAddressRequest): Promise<Address> {
+    return await this.usersService.createAddress(data);
+  }
+
+  @GrpcMethod('UsersService', 'GetAddressById')
+  async GetAddressById(data: GetAddressByIdRequest): Promise<Address> {
+    return await this.usersService.getAddressById(data);
+  }
+
+  @GrpcMethod('UsersService', 'GetAddressesByUserId')
+  async GetAddressesByUserId(
+    data: GetAddressesByUserIdRequest,
+  ): Promise<GetAddressesByUserIdResponse> {
+
+    const addresses = await this.usersService.getAddressesByUserId(data);
+    console.log("addresses", addresses);
+    return addresses;
+  }
+
+  @GrpcMethod('UsersService', 'UpdateAddress')
+  async UpdateAddress(data: UpdateAddressRequest): Promise<Address> {
+    return await this.usersService.updateAddress(data);
+  }
+
+  @GrpcMethod('UsersService', 'DeleteAddress')
+  async DeleteAddress(
+    data: DeleteAddressRequest,
+  ): Promise<{ success: boolean; message: string }> {
+    return await this.usersService.deleteAddress(data);
   }
 }

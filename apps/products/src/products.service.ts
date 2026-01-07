@@ -36,7 +36,10 @@ export class ProductsService {
         category: data.category,
         stock: data.stock,
         images: data.images || [],
+        thumbnailUrl: data.thumbnailUrl,
         shopOwnerId: data.shopOwnerId,
+        discount: data.discount || 0,
+        rating: 0, // Initial rating is 0
       });
 
       return this.toProductMessage(created);
@@ -99,6 +102,8 @@ export class ProductsService {
       });
     }
 
+    console.log(data);
+
     // Update fields
     if (data.name !== undefined) product.name = data.name;
     if (data.description !== undefined) product.description = data.description;
@@ -106,6 +111,8 @@ export class ProductsService {
     if (data.category !== undefined) product.category = data.category;
     if (data.stock !== undefined) product.stock = data.stock;
     if (data.images !== undefined) product.images = data.images;
+    if (data.thumbnailUrl !== undefined) product.thumbnailUrl = data.thumbnailUrl;
+    if (data.discount !== undefined) product.discount = data.discount;
 
     await product.save();
 
@@ -188,6 +195,32 @@ export class ProductsService {
     };
   }
 
+  async updateRating(
+    productId: string,
+    rating: number,
+  ): Promise<ProductInterface> {
+    if (!isValidObjectId(productId)) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT,
+        message: 'Invalid Product ID format',
+      });
+    }
+
+    const product = await this.productModel.findById(productId).exec();
+
+    if (!product) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Product not found',
+      });
+    }
+
+    product.rating = rating;
+    await product.save();
+
+    return this.toProductMessage(product);
+  }
+
   private toProductMessage(product: ProductDocument): ProductInterface {
     return {
       id: product._id.toString(),
@@ -197,7 +230,10 @@ export class ProductsService {
       category: product.category,
       stock: product.stock,
       images: product.images,
+      thumbnailUrl: product.thumbnailUrl,
       shopOwnerId: product.shopOwnerId.toString(),
+      rating: product.rating || 0,
+      discount: product.discount || 0,
       createdAt: product.createdAt?.toISOString() ?? '',
       updatedAt: product.updatedAt?.toISOString() ?? '',
     };

@@ -1,15 +1,10 @@
 import {
   Inject,
   Injectable,
-  Logger,
   OnModuleInit,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
 } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
-import { status as GrpcStatus } from '@grpc/grpc-js';
 import {
   type ProductsServiceClient,
   type CreateProductRequest,
@@ -24,21 +19,20 @@ import {
   DeleteProductRequest,
   GetProductsByShopRequest,
 } from '@app/common/types/product.pb';
-
-interface GrpcError {
-  code?: number;
-  details?: string;
-  message?: string;
-}
+import { BaseGatewayService, type GrpcError } from '@app/common';
 
 @Injectable()
-export class ProductsService implements OnModuleInit {
-  private readonly logger = new Logger(ProductsService.name);
+export class ProductsService
+  extends BaseGatewayService
+  implements OnModuleInit
+{
   private productsService: ProductsServiceClient;
 
   constructor(
     @Inject('PRODUCTS_PACKAGE') private readonly productsClient: ClientGrpc,
-  ) {}
+  ) {
+    super(ProductsService.name);
+  }
 
   onModuleInit(): void {
     this.productsService =
@@ -98,26 +92,6 @@ export class ProductsService implements OnModuleInit {
       return await lastValueFrom(this.productsService.GetProductsByShop(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
-    }
-  }
-
-  private handleGrpcError(error: GrpcError): never {
-    const code = error?.code;
-    const message = error?.details || error?.message || 'Unknown error';
-
-    this.logger.error(`gRPC error: ${code} - ${message}`);
-
-    switch (code) {
-      case GrpcStatus.NOT_FOUND:
-        throw new NotFoundException(message);
-      case GrpcStatus.INVALID_ARGUMENT:
-        throw new BadRequestException(message);
-      case GrpcStatus.PERMISSION_DENIED:
-        throw new ForbiddenException(message);
-      case GrpcStatus.ALREADY_EXISTS:
-        throw new BadRequestException(message);
-      default:
-        throw new BadRequestException(message);
     }
   }
 }

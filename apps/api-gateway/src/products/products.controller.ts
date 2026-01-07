@@ -4,25 +4,73 @@ import {
   Delete,
   Get,
   Param,
-  Patch,
+  Put,
   Post,
   Query,
   Request,
+  UseInterceptors,
+  UploadedFiles,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { Auth } from '../auth/auth.decorator';
 import { UserRole } from '@app/common/enums/user-role.enum';
 import { ProductsService } from './products.service';
 import { CreateProductDto, UpdateProductDto } from './products.dto';
+import { CloudinaryService } from '@app/common';
 
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly ProductsService: ProductsService) {}
+  constructor(
+    private readonly ProductsService: ProductsService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
 
   @Post()
-  @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
-  async createProduct(@Body() body: CreateProductDto, @Request() req: any) {
+  @Auth(UserRole.USER, UserRole.ADMIN)
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'thumbnail', maxCount: 1 },
+      { name: 'images', maxCount: 10 },
+    ]),
+  )
+  async createProduct(
+    @Body() body: CreateProductDto,
+    @Request() req: any,
+    @UploadedFiles()
+    files?: {
+      thumbnail?: Express.Multer.File[];
+      images?: Express.Multer.File[];
+    },
+  ) {
     const shopOwnerId = req.user.id;
-    return this.ProductsService.createProduct({ ...body, shopOwnerId });
+    let imageUrls: string[] = [];
+    let thumbnailUrl: string | undefined;
+
+    // Upload thumbnail to Cloudinary if provided
+    if (files?.thumbnail && files.thumbnail.length > 0) {
+      const uploadResult = await this.cloudinaryService.uploadImage(
+        files.thumbnail[0],
+        'products',
+      );
+      thumbnailUrl = uploadResult.secure_url;
+    }
+
+    // Upload images to Cloudinary if provided
+    if (files?.images && files.images.length > 0) {
+      const uploadResults = await this.cloudinaryService.uploadMultipleImages(
+        files.images,
+        'products',
+      );
+      imageUrls = uploadResults.map((result) => result.secure_url);
+    }
+
+    return this.ProductsService.createProduct({
+      ...body,
+      shopOwnerId,
+      images: imageUrls,
+      thumbnailUrl,
+    });
   }
 
   @Get()
@@ -45,7 +93,7 @@ export class ProductsController {
   }
 
   @Get('my-shop')
-  @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
+  @Auth(UserRole.USER, UserRole.ADMIN)
   async getMyShopProducts(@Request() req: any) {
     const shopOwnerId = req.user.userId || req.user.id;
     return this.ProductsService.getProductsByShop({ shopOwnerId });
@@ -56,19 +104,35 @@ export class ProductsController {
     return this.ProductsService.getProduct({ id });
   }
 
-  @Patch(':id')
-  @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
+  @Put(':id')
+  @Auth(UserRole.USER, UserRole.ADMIN)
+  @UseInterceptors(FileFieldsInterceptor([{ name: 'thumbnail', maxCount: 1 }]))
   async updateProduct(
     @Param('id') id: string,
     @Body() body: UpdateProductDto,
     @Request() req: any,
+    @UploadedFiles()
+    files?: {
+      thumbnail?: Express.Multer.File[];
+    },
   ) {
     const shopOwnerId = req.user.id;
-    return this.ProductsService.updateProduct({ ...body, id, shopOwnerId });
+    let updateData: any = { ...body, id, shopOwnerId };
+
+    // Upload thumbnail to Cloudinary if provided
+    if (files?.thumbnail && files.thumbnail.length > 0) {
+      const uploadResult = await this.cloudinaryService.uploadImage(
+        files.thumbnail[0],
+        'products',
+      );
+      updateData.thumbnailUrl = uploadResult.secure_url;
+    }
+
+    return this.ProductsService.updateProduct(updateData);
   }
 
   @Delete(':id')
-  @Auth(UserRole.SHOP_MANAGER, UserRole.ADMIN)
+  @Auth(UserRole.USER, UserRole.ADMIN)
   async deleteProduct(@Param('id') id: string, @Request() req: any) {
     const shopOwnerId = req.user.userId || req.user.id;
     return this.ProductsService.deleteProduct({ id, shopOwnerId });
