@@ -42,6 +42,23 @@ import { Order, OrderSchema } from './schemas/order.schema';
           };
         },
       },
+      {
+        name: 'USERS_PACKAGE',
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory(config: ConfigService) {
+          return {
+            transport: Transport.GRPC,
+            options: {
+              url: config.get<string>('USERS_GRPC_URL') || '0.0.0.0:50052',
+              package: 'users',
+              protoPath:
+                config.get<string>('USERS_PROTO_PATH') ||
+                'proto/users.proto',
+            },
+          };
+        },
+      },
     ]),
   ],
   controllers: [OrdersController],

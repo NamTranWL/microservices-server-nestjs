@@ -19,10 +19,6 @@ export class CreateOrderDto {
   @Type(() => CreateOrderItemDto)
   items: CreateOrderItemDto[];
 
-  @IsString()
-  @IsNotEmpty()
-  shippingAddress: string;
-
   @IsEnum(PaymentMethod)
   paymentMethod: PaymentMethod;
 }

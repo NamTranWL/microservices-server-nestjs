@@ -44,7 +44,7 @@ export class UsersShopController {
     if (file) {
       const uploadResult = await this.cloudinaryService.uploadImage(
         file,
-        'shops',
+        'shops-logo',
       );
       updateData.logo = uploadResult.secure_url;
     } else {

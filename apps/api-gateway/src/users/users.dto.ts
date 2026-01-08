@@ -58,17 +58,23 @@ export class UpdateProfileDto {
 
   @IsString()
   @IsOptional()
-  @MinLength(3)
+  @Matches(/^(0?[1-9]|[12][0-9]|3[01])$/, {
+    message: 'dob_day must be a valid day (1-31)',
+  })
   dob_day?: string;
 
   @IsString()
   @IsOptional()
-  @MinLength(3)
+  @Matches(/^(0?[1-9]|1[0-2])$/, {
+    message: 'dob_month must be a valid month (1-12)',
+  })
   dob_month?: string;
 
   @IsString()
   @IsOptional()
-  @MinLength(3)
+  @Matches(/^(19|20)\d{2}$/, {
+    message: 'dob_year must be a valid 4-digit year between 1900-2099',
+  })
   dob_year?: string;
 
   @IsString()

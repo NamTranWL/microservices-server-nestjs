@@ -2,40 +2,36 @@ syntax = "proto3";
 
 package orders;
 
-enum OrderStatus {
-  ORDER_STATUS_UNSPECIFIED = 0;
-  PENDING = 1;
-  CONFIRMED = 2;
-  PROCESSING = 3;
-  SHIPPED = 4;
-  DELIVERED = 5;
-  CANCELLED = 6;
-}
-
-enum PaymentMethod {
-  PAYMENT_METHOD_UNSPECIFIED = 0;
-  CASH = 1;
-  CREDIT_CARD = 2;
-  BANK_TRANSFER = 3;
-}
-
 message OrderItem {
   string productId = 1;
   string productName = 2;
   int32 quantity = 3;
-  double price = 4;
+  double originalPrice = 4;
+  double discount = 5;
+  double price = 6; 
+}
+
+message ShippingAddress {
+  string name = 1;
+  string phone = 2;
+  string city = 3;
+  string district = 4;
+  string ward = 5;
+  string street = 6;
+  string type = 7;
 }
 
 message Order {
   string id = 1;
   string userId = 2;
-  repeated OrderItem items = 3;
-  double totalAmount = 4;
-  OrderStatus status = 5;
-  string shippingAddress = 6;
-  PaymentMethod paymentMethod = 7;
-  string createdAt = 8;
-  string updatedAt = 9;
+  string shopOwnerId = 3;
+  repeated OrderItem items = 4;
+  double totalAmount = 5;
+  string status = 6;
+  ShippingAddress shippingAddress = 7;
+  string paymentMethod = 8;
+  string createdAt = 9;
+  string updatedAt = 10;
 }
 
 message CreateOrderItem {
@@ -46,8 +42,7 @@ message CreateOrderItem {
 message CreateOrderRequest {
   string userId = 1;
   repeated CreateOrderItem items = 2;
-  string shippingAddress = 3;
-  PaymentMethod paymentMethod = 4;
+  string paymentMethod = 3;
 }
 
 message GetOrderRequest {
@@ -69,13 +64,20 @@ message ListUserOrdersResponse {
 
 message UpdateOrderStatusRequest {
   string id = 1;
-  OrderStatus status = 2;
+  string status = 2;
+}
+
+message ListShopOrdersRequest {
+  string shopOwnerId = 1;
+  int32 page = 2;
+  int32 limit = 3;
 }
 
 service OrdersService {
   rpc CreateOrder (CreateOrderRequest) returns (Order);
   rpc GetOrder (GetOrderRequest) returns (Order);
   rpc ListUserOrders (ListUserOrdersRequest) returns (ListUserOrdersResponse);
+  rpc ListShopOrders (ListShopOrdersRequest) returns (ListUserOrdersResponse);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
 }
 

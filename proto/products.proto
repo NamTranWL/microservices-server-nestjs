@@ -48,6 +48,16 @@ message UpdateProductRatingRequest {
   double rating = 2;
 }
 
+message DecreaseProductStockRequest {
+  string productId = 1;
+  int32 quantity = 2;
+}
+
+message IncreaseProductStockRequest {
+  string productId = 1;
+  int32 quantity = 2;
+}
+
 message GetProductRequest {
   string id = 1;
 }
@@ -94,5 +104,7 @@ service ProductsService {
   rpc ListProducts (ListProductsRequest) returns (ListProductsResponse);
   rpc GetProductsByShop (GetProductsByShopRequest) returns (GetProductsByShopResponse);
   rpc UpdateProductRating (UpdateProductRatingRequest) returns (Product);
+  rpc DecreaseProductStock (DecreaseProductStockRequest) returns (Product);
+  rpc IncreaseProductStock (IncreaseProductStockRequest) returns (Product);
 }
 

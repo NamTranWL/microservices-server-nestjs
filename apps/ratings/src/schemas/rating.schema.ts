@@ -35,12 +35,14 @@ export class Rating {
   @Prop()
   comment?: string;
 
+  @Prop({ type: [String], default: [] })
+  images?: string[];
+
   createdAt?: Date;
   updatedAt?: Date;
 }
 
 export const RatingSchema = SchemaFactory.createForClass(Rating);
 
-// Một user chỉ được rating 1 lần cho 1 product (/order)
 RatingSchema.index({ userId: 1, productId: 1, orderId: 1 }, { unique: true });
 RatingSchema.index({ productId: 1, createdAt: -1 });

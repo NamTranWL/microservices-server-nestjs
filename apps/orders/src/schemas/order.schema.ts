@@ -3,6 +3,7 @@ import type { HydratedDocument } from 'mongoose';
 import { Schema as MongooseSchema } from 'mongoose';
 
 import { OrderStatus, PaymentMethod } from '@app/common/types/order.pb';
+import { AddressType } from '@app/common/types/user.pb';
 
 export type OrderDocument = HydratedDocument<Order>;
 
@@ -18,7 +19,37 @@ export class OrderItem {
   quantity: number;
 
   @Prop({ required: true, min: 0 })
-  price: number;
+  originalPrice: number;
+
+  @Prop({ required: true, min: 0, max: 100, default: 0 })
+  discount: number;
+
+  @Prop({ required: true, min: 0 })
+  price: number; // Price after discount
+}
+
+@Schema({ _id: false })
+export class ShippingAddress {
+  @Prop({ required: true })
+  name: string;
+
+  @Prop({ required: true })
+  phone: string;
+
+  @Prop({ required: true })
+  city: string;
+
+  @Prop({ required: true })
+  district: string;
+
+  @Prop({ required: true })
+  ward: string;
+
+  @Prop({ required: true })
+  street: string;
+
+  @Prop({ enum: Object.values(AddressType), default: AddressType.HOME })
+  type: AddressType;
 }
 
 @Schema({ timestamps: true })
@@ -30,6 +61,14 @@ export class Order {
     index: true,
   })
   userId: string;
+
+  @Prop({
+    required: true,
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'User',
+    index: true,
+  })
+  shopOwnerId: string;
 
   @Prop({ type: [OrderItem], default: [] })
   items: OrderItem[];
@@ -44,8 +83,8 @@ export class Order {
   })
   status: OrderStatus;
 
-  @Prop({ required: true })
-  shippingAddress: string;
+  @Prop({ type: ShippingAddress, required: true })
+  shippingAddress: ShippingAddress;
 
   @Prop({
     required: true,
@@ -59,8 +98,10 @@ export class Order {
 }
 
 export const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
+export const ShippingAddressSchema = SchemaFactory.createForClass(ShippingAddress);
 export const OrderSchema = SchemaFactory.createForClass(Order);
 
 OrderSchema.index({ userId: 1, createdAt: -1 });
+OrderSchema.index({ shopOwnerId: 1, createdAt: -1 });
 
 
