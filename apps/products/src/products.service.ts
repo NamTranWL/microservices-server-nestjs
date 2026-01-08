@@ -221,6 +221,93 @@ export class ProductsService {
     return this.toProductMessage(product);
   }
 
+  async decreaseStock(
+    productId: string,
+    quantity: number,
+  ): Promise<ProductInterface> {
+    if (!isValidObjectId(productId)) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT,
+        message: 'Invalid Product ID format',
+      });
+    }
+
+    if (quantity <= 0) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT,
+        message: 'Quantity must be greater than 0',
+      });
+    }
+
+    // Use atomic operation to decrease stock
+    const product = await this.productModel
+      .findByIdAndUpdate(
+        productId,
+        { $inc: { stock: -quantity } },
+        { new: true },
+      )
+      .exec();
+
+    if (!product) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Product not found',
+      });
+    }
+
+    // Check if stock went negative (shouldn't happen if validation was done)
+    if (product.stock < 0) {
+      // Rollback
+      await this.productModel.findByIdAndUpdate(
+        productId,
+        { $inc: { stock: quantity } },
+      );
+      throw new RpcException({
+        code: status.FAILED_PRECONDITION,
+        message: 'Insufficient stock',
+      });
+    }
+
+    return this.toProductMessage(product);
+  }
+
+  async increaseStock(
+    productId: string,
+    quantity: number,
+  ): Promise<ProductInterface> {
+    if (!isValidObjectId(productId)) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT,
+        message: 'Invalid Product ID format',
+      });
+    }
+
+    if (quantity <= 0) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT,
+        message: 'Quantity must be greater than 0',
+      });
+    }
+
+    // Use atomic operation to increase stock
+    const product = await this.productModel
+      .findByIdAndUpdate(
+        productId,
+        { $inc: { stock: quantity } },
+        { new: true },
+      )
+      .exec();
+
+    if (!product) {
+      throw new RpcException({
+        code: status.NOT_FOUND,
+        message: 'Product not found',
+      });
+    }
+
+    return this.toProductMessage(product);
+  }
+
   private toProductMessage(product: ProductDocument): ProductInterface {
     return {
       id: product._id.toString(),

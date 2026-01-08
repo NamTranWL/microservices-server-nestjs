@@ -6,6 +6,7 @@ import { ProductsHttpModule } from './products/products.module';
 import { OrdersHttpModule } from './orders/orders.module';
 import { UploadModule } from './upload/upload.module';
 import { UsersHttpModule } from './users/users.module';
+import { RatingsHttpModule } from './ratings/ratings.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { UsersHttpModule } from './users/users.module';
     OrdersHttpModule,
     UploadModule,
     UsersHttpModule,
+    RatingsHttpModule,
   ],
   controllers: [],
   providers: [],

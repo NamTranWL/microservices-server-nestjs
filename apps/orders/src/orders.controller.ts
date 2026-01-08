@@ -7,6 +7,7 @@ import type {
   GetOrderRequest,
   ListUserOrdersRequest,
   ListUserOrdersResponse,
+  ListShopOrdersRequest,
   Order,
   UpdateOrderStatusRequest,
 } from '@app/common/types/order.pb';
@@ -29,6 +30,11 @@ export class OrdersController {
   @GrpcMethod(ORDERS_SERVICE_NAME, 'ListUserOrders')
   async ListUserOrders(data: ListUserOrdersRequest): Promise<ListUserOrdersResponse> {
     return this.ordersService.listUserOrders(data);
+  }
+
+  @GrpcMethod(ORDERS_SERVICE_NAME, 'ListShopOrders')
+  async ListShopOrders(data: ListShopOrdersRequest): Promise<ListUserOrdersResponse> {
+    return this.ordersService.listShopOrders(data);
   }
 
   @GrpcMethod(ORDERS_SERVICE_NAME, 'UpdateOrderStatus')

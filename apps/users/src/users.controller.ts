@@ -148,7 +148,6 @@ export class UsersController {
   ): Promise<GetAddressesByUserIdResponse> {
 
     const addresses = await this.usersService.getAddressesByUserId(data);
-    console.log("addresses", addresses);
     return addresses;
   }
 

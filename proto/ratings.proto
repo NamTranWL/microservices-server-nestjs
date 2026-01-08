@@ -9,7 +9,8 @@ message Rating {
   string orderId = 4;
   int32 stars = 5;
   string comment = 6;
-  string createdAt = 7;
+  repeated string images = 7;
+  string createdAt = 8;
 }
 
 message CreateOrUpdateRatingRequest {
@@ -18,6 +19,7 @@ message CreateOrUpdateRatingRequest {
   string orderId = 3;
   int32 stars = 4;
   string comment = 5;
+  repeated string images = 6;
 }
 
 message ProductRatingSummary {

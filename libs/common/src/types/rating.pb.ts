@@ -10,6 +10,7 @@ export interface Rating {
   orderId?: string;
   stars: number;
   comment?: string;
+  images?: string[];
   createdAt: string;
 }
 
@@ -19,6 +20,7 @@ export interface CreateOrUpdateRatingRequest {
   orderId?: string;
   stars: number;
   comment?: string;
+  images?: string[];
 }
 
 export interface ProductRatingSummary {

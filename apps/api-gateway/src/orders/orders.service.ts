@@ -6,13 +6,14 @@ import type {
   CreateOrderRequest,
   ListUserOrdersRequest,
   ListUserOrdersResponse,
+  ListShopOrdersRequest,
   Order,
   OrdersServiceClient,
   UpdateOrderStatusRequest,
 } from '@app/common/types/order.pb';
 import { ORDERS_SERVICE_NAME } from '@app/common/types/order.pb';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
-import type {
+import {
   CreateOrderDto,
   ListUserOrdersQueryDto,
   UpdateOrderStatusDto,
@@ -49,7 +50,6 @@ export class OrdersGatewayService
           productId: i.productId,
           quantity: i.quantity,
         })),
-        shippingAddress: body.shippingAddress,
         paymentMethod: body.paymentMethod,
       };
 
@@ -87,6 +87,22 @@ export class OrdersGatewayService
       }
 
       return order;
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async listShopOrders(
+    shopOwnerId: string,
+    query: ListUserOrdersQueryDto,
+  ): Promise<ListUserOrdersResponse> {
+    try {
+      const req: ListShopOrdersRequest = {
+        shopOwnerId,
+        page: query.page ?? 1,
+        limit: query.limit ?? 10,
+      };
+      return await lastValueFrom(this.ordersService.ListShopOrders(req));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }

@@ -11,7 +11,7 @@ export interface Product {
   category: string;
   stock: number;
   images: string[];
-  thumbnailUrl?: string;
+  thumbnailUrl: string;
   shopOwnerId: string;
   rating: number;
   discount: number;
@@ -47,6 +47,16 @@ export interface UpdateProductRequest {
 export interface UpdateProductRatingRequest {
   productId: string;
   rating: number;
+}
+
+export interface DecreaseProductStockRequest {
+  productId: string;
+  quantity: number;
+}
+
+export interface IncreaseProductStockRequest {
+  productId: string;
+  quantity: number;
 }
 
 export interface GetProductRequest {
@@ -98,6 +108,12 @@ export interface ProductsServiceClient {
   ): Observable<GetProductsByShopResponse>;
   UpdateProductRating(
     data: UpdateProductRatingRequest,
+  ): Observable<Product>;
+  DecreaseProductStock(
+    data: DecreaseProductStockRequest,
+  ): Observable<Product>;
+  IncreaseProductStock(
+    data: IncreaseProductStockRequest,
   ): Observable<Product>;
 }
 

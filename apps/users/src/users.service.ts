@@ -444,7 +444,6 @@ export class UsersService implements OnModuleInit {
       });
     }
 
-    // If this address is the default address, clear it from user
     const user = await this.userModel.findById(data.userId).exec();
     if (user && user.defaultAddressId?.toString() === data.id) {
       user.defaultAddressId = undefined;

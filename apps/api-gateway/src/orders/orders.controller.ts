@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, Put } from '@nestjs/common';
 
 import { Auth } from '../auth/auth.decorator';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { OrdersGatewayService } from './orders.service';
-import type {
+import {
   CreateOrderDto,
   ListUserOrdersQueryDto,
   UpdateOrderStatusDto,
@@ -27,13 +27,22 @@ export class OrdersHttpController {
     return this.ordersService.createOrder(req.user, body);
   }
 
-  @Get('me')
+  @Get('my-orders')
   @Auth()
   async listMyOrders(
     @Req() req: RequestWithUser,
     @Query() query: ListUserOrdersQueryDto,
   ) {
     return this.ordersService.listMyOrders(req.user, query);
+  }
+
+  @Get('shop')
+  @Auth()
+  async listShopOrders(
+    @Req() req: RequestWithUser,
+    @Query() query: ListUserOrdersQueryDto,
+  ) {
+    return this.ordersService.listShopOrders(req.user.id, query);
   }
 
   @Get(':id')
@@ -45,8 +54,8 @@ export class OrdersHttpController {
     return this.ordersService.getOrder(req.user, id);
   }
 
-  @Patch(':id/status')
-  @Auth(UserRole.ADMIN)
+  @Put(':id/status')
+  @Auth()
   async updateStatus(
     @Req() req: RequestWithUser,
     @Param('id') id: string,

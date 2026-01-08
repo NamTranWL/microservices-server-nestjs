@@ -5,6 +5,8 @@ import type {
   CreateProductRequest,
   UpdateProductRequest,
   UpdateProductRatingRequest,
+  DecreaseProductStockRequest,
+  IncreaseProductStockRequest,
   Product,
   ListProductsRequest,
   ListProductsResponse,
@@ -55,5 +57,15 @@ export class ProductsController {
   @GrpcMethod(PRODUCTS_SERVICE_NAME, 'UpdateProductRating')
   async updateProductRating(data: UpdateProductRatingRequest): Promise<Product> {
     return await this.productsService.updateRating(data.productId, data.rating);
+  }
+
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'DecreaseProductStock')
+  async decreaseProductStock(data: DecreaseProductStockRequest): Promise<Product> {
+    return await this.productsService.decreaseStock(data.productId, data.quantity);
+  }
+
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'IncreaseProductStock')
+  async increaseProductStock(data: IncreaseProductStockRequest): Promise<Product> {
+    return await this.productsService.increaseStock(data.productId, data.quantity);
   }
 }

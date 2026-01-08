@@ -67,6 +67,15 @@
       "compilerOptions": {
         "tsConfigPath": "apps/ratings/tsconfig.app.json"
       }
+    },
+    "carts": {
+      "type": "application",
+      "root": "apps/carts",
+      "entryFile": "main",
+      "sourceRoot": "apps/carts/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/carts/tsconfig.app.json"
+      }
     }
   }
 }
