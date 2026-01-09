@@ -39,7 +39,11 @@ export class OrdersController {
 
   @GrpcMethod(ORDERS_SERVICE_NAME, 'UpdateOrderStatus')
   async UpdateOrderStatus(data: UpdateOrderStatusRequest): Promise<Order> {
-    return this.ordersService.updateOrderStatus(data.id, data.status);
+    return this.ordersService.updateOrderStatus(
+      data.id,
+      data.status,
+      data.shopOwnerId,
+    );
   }
 }
 

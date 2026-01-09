@@ -5,6 +5,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Request,
   BadRequestException,
   UseInterceptors,
@@ -65,6 +66,19 @@ export class UsersShopController {
   @Auth()
   async getShopByUserId(@Param('userId') userId: string) {
     return this.usersService.getShopByUserId({ userId });
+  }
+
+  @Get()
+  async listShops(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.usersService.listShops(
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 10,
+      status,
+    );
   }
 
   @Put(':id')

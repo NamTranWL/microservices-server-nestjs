@@ -33,6 +33,8 @@ import type {
   GetAddressesByUserIdRequest,
   DeleteAddressRequest,
   GetAddressesByUserIdResponse,
+  ListShopsRequest,
+  ListShopsResponse,
 } from '@app/common/types/user.pb';
 import { ShopStatus } from '@app/common/types/user.pb';
 import type {
@@ -307,6 +309,36 @@ export class UsersService implements OnModuleInit {
     await shop.save();
     
     return this.toShopResponse(shop);
+  }
+
+  async listShops(
+    page: number = 1,
+    limit: number = 10,
+    status?: string,
+  ): Promise<{ shops: ShopInterface[]; total: number; page: number; limit: number }> {
+    const skip = (page - 1) * limit;
+    const query: any = {};
+
+    if (status) {
+      query.status = status;
+    }
+
+    const [shops, total] = await Promise.all([
+      this.shopModel
+        .find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .exec(),
+      this.shopModel.countDocuments(query).exec(),
+    ]);
+
+    return {
+      shops: shops.map((shop) => this.toShopResponse(shop)),
+      total,
+      page,
+      limit,
+    };
   }
 
   private toShopResponse(shop: ShopDocument): ShopInterface {

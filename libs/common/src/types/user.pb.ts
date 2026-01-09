@@ -174,6 +174,24 @@ export interface DeleteAddressRequest {
   userId: string;
 }
 
+export interface DeleteAddressResponse {
+  success: boolean;
+  message: string;
+}
+
+export interface ListShopsRequest {
+  page?: number;
+  limit?: number;
+  status?: string;
+}
+
+export interface ListShopsResponse {
+  shops: Shop[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface UsersServiceGrpc {
   CreateUser(data: CreateUserRequest): Observable<User>;
   FindByEmail(data: FindByEmailRequest): Observable<User>;
@@ -193,4 +211,5 @@ export interface UsersServiceGrpc {
   GetAddressesByUserId(data: GetAddressesByUserIdRequest): Observable<GetAddressesByUserIdResponse>;
   UpdateAddress(data: UpdateAddressRequest): Observable<Address>;
   DeleteAddress(data: DeleteAddressRequest): Observable<{ success: boolean; message: string }>;
+  ListShops(data: ListShopsRequest): Observable<ListShopsResponse>;
 }

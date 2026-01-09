@@ -168,6 +168,19 @@ message DeleteAddressResponse {
   string message = 2;
 }
 
+message ListShopsRequest {
+  int32 page = 1;
+  int32 limit = 2;
+  string status = 3; // Optional: filter by status (PENDING, ACTIVE, REJECTED)
+}
+
+message ListShopsResponse {
+  repeated Shop shops = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
 service UsersService {
   rpc CreateUser (CreateUserRequest) returns (User);
   rpc FindByEmail (FindByEmailRequest) returns (User);
@@ -185,4 +198,5 @@ service UsersService {
   rpc GetAddressesByUserId (GetAddressesByUserIdRequest) returns (GetAddressesByUserIdResponse);
   rpc UpdateAddress (UpdateAddressRequest) returns (Address);
   rpc DeleteAddress (DeleteAddressRequest) returns (DeleteAddressResponse);
+  rpc ListShops (ListShopsRequest) returns (ListShopsResponse);
 }

@@ -109,7 +109,7 @@ export class OrdersGatewayService
   }
 
   async updateOrderStatus(
-    _user: AuthenticatedUser,
+    user: AuthenticatedUser,
     id: string,
     body: UpdateOrderStatusDto,
   ): Promise<Order> {
@@ -117,6 +117,7 @@ export class OrdersGatewayService
       const req: UpdateOrderStatusRequest = {
         id,
         status: body.status,
+        shopOwnerId: user.id,
       };
       return await lastValueFrom(this.ordersService.UpdateOrderStatus(req));
     } catch (error) {

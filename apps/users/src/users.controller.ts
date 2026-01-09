@@ -21,6 +21,8 @@ import type {
   GetAddressesByUserIdRequest,
   DeleteAddressRequest,
   GetAddressesByUserIdResponse,
+  ListShopsRequest,
+  ListShopsResponse,
 } from '@app/common';
 
 @Controller()
@@ -161,5 +163,14 @@ export class UsersController {
     data: DeleteAddressRequest,
   ): Promise<{ success: boolean; message: string }> {
     return await this.usersService.deleteAddress(data);
+  }
+
+  @GrpcMethod('UsersService', 'ListShops')
+  async ListShops(data: ListShopsRequest): Promise<ListShopsResponse> {
+    return await this.usersService.listShops(
+      data.page || 1,
+      data.limit || 10,
+      data.status,
+    );
   }
 }

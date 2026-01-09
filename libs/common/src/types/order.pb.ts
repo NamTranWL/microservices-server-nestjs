@@ -5,6 +5,7 @@ export const ORDERS_PACKAGE = 'orders';
 
 export enum OrderStatus {
   ORDER_STATUS_UNSPECIFIED = 'ORDER_STATUS_UNSPECIFIED',
+  NOT_PAID = 'NOT_PAID',
   PENDING = 'PENDING',
   CONFIRMED = 'CONFIRMED',
   PROCESSING = 'PROCESSING',
@@ -82,6 +83,7 @@ export interface ListUserOrdersResponse {
 export interface UpdateOrderStatusRequest {
   id: string;
   status: OrderStatus;
+  shopOwnerId: string;
 }
 
 export interface ListShopOrdersRequest {

@@ -21,6 +21,8 @@ import {
   type GetAddressesByUserIdRequest,
   type DeleteAddressRequest,
   type GetAddressesByUserIdResponse,
+  type ListShopsRequest,
+  type ListShopsResponse,
   USERS_SERVICE_NAME,
   GetProfileRequest,
 } from '@app/common/types/user.pb';
@@ -115,7 +117,6 @@ export class UsersService
       const addresses = await lastValueFrom(
         this.usersService.GetAddressesByUserId(data),
       );
-      console.log("addresses", addresses);
       return addresses;
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
@@ -135,6 +136,23 @@ export class UsersService
   ): Promise<{ success: boolean; message: string }> {
     try {
       return await lastValueFrom(this.usersService.DeleteAddress(data));
+    } catch (error) {
+      this.handleGrpcError(error as GrpcError);
+    }
+  }
+
+  async listShops(
+    page: number = 1,
+    limit: number = 10,
+    status?: string,
+  ): Promise<ListShopsResponse> {
+    try {
+      const request: ListShopsRequest = {
+        page,
+        limit,
+        status,
+      };
+      return await lastValueFrom(this.usersService.ListShops(request));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }

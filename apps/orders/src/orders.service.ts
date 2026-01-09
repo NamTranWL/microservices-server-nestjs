@@ -343,12 +343,22 @@ export class OrdersService implements OnModuleInit {
   async updateOrderStatus(
     id: string,
     statusValue: OrderStatus,
+    shopOwnerId: string,
   ): Promise<OrderMessage> {
     const order = await this.orderModel.findById(id).exec();
     if (!order) {
       throw new RpcException({
         code: status.NOT_FOUND,
         message: 'Order not found',
+      });
+    }
+
+    // Validate shop owner
+    const orderShopOwnerId = order.shopOwnerId?.toString?.() ?? order.shopOwnerId;
+    if (orderShopOwnerId !== shopOwnerId) {
+      throw new RpcException({
+        code: status.PERMISSION_DENIED,
+        message: 'Only the shop owner can update order status',
       });
     }
 
