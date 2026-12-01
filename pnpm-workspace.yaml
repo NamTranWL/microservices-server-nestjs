@@ -1,0 +1,7 @@
+# Dependencies allowed to run install scripts (pnpm fails on unapproved ones).
+allowBuilds:
+  bcrypt: true # native binding
+  unrs-resolver: true # native resolver used by Jest
+  '@nestjs/core': false # opencollective banner only
+  core-js: false # postinstall banner only
+  protobufjs: false # version check only
