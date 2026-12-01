@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: payment
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/${POSTGRES_DB:payment}
+    username: ${POSTGRES_USER:payment}
+    password: ${POSTGRES_PASSWORD:payment}
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+  grpc:
+    server:
+      port: ${PAYMENT_GRPC_PORT:50057}
+
+server:
+  port: ${PAYMENT_HTTP_PORT:8085}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+payment:
+  # mock: local checkout page, no VNPay account needed. vnpay: VNPay sandbox.
+  provider: ${PAYMENT_PROVIDER:mock}
+  public-base-url: ${PAYMENT_PUBLIC_URL:http://localhost:8085}
+  frontend-result-url: ${PAYMENT_FRONTEND_RESULT_URL:http://localhost:3000/payment/result}
+  events-topic: ${KAFKA_PAYMENT_EVENTS_TOPIC:payment.events}
+  ttl: PT15M
+  jobs:
+    enabled: true
+    reconcile-interval: PT1M
+    reconcile-after: PT5M
+    expiry-grace: PT5M
+    relay-interval: PT0.5S
+  vnpay:
+    tmn-code: ${VNPAY_TMN_CODE:}
+    hash-secret: ${VNPAY_HASH_SECRET:}
+    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+    return-url: ${VNPAY_RETURN_URL:http://localhost:8085/payments/vnpay/return}
+  mock:
+    tmn-code: MOCK0001
+    hash-secret: ${PAYMENT_MOCK_SECRET:local-mock-secret}

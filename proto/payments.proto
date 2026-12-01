@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package payments;
+
+option java_multiple_files = true;
+option java_package = "vn.tibishop.payment.grpc";
+option java_outer_classname = "PaymentsProto";
+
+service PaymentService {
+  // Idempotent per orderId: calling again returns the same payment (and
+  // payment URL). A different amount for the same order is rejected with
+  // FAILED_PRECONDITION.
+  rpc CreatePayment (CreatePaymentRequest) returns (Payment) {}
+  rpc GetPayment (GetPaymentRequest) returns (Payment) {}
+}
+
+message CreatePaymentRequest {
+  string orderId = 1;
+  int64 amount = 2; // VND, integer
+  string clientIp = 3; // the buyer's IP, required by VNPay
+}
+
+message GetPaymentRequest {
+  string orderId = 1;
+}
+
+// status: PENDING | SUCCEEDED | FAILED | EXPIRED | NEEDS_REFUND
+message Payment {
+  string orderId = 1;
+  int64 amount = 2;
+  string status = 3;
+  string paymentUrl = 4;
+  int64 expiresAt = 5; // epoch milliseconds
+  string providerTxnNo = 6;
+}
