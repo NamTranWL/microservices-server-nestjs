@@ -2,7 +2,7 @@ import { Injectable, Inject, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
-import type { Model } from 'mongoose';
+import { Types, type FilterQuery, type Model } from 'mongoose';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
 
@@ -65,7 +65,7 @@ export class RatingsService implements OnModuleInit {
       });
     }
 
-    const filter: any = {
+    const filter: FilterQuery<Rating> = {
       userId: data.userId,
       productId: data.productId,
     };
@@ -93,9 +93,10 @@ export class RatingsService implements OnModuleInit {
   }
 
   async getProductSummary(productId: string): Promise<ProductRatingSummary> {
+    // Aggregation pipelines are not cast by Mongoose, so match on ObjectId.
     const res = await this.ratingModel
-      .aggregate([
-        { $match: { productId } },
+      .aggregate<{ avg: number; count: number }>([
+        { $match: { productId: new Types.ObjectId(productId) } },
         {
           $group: {
             _id: null,
@@ -143,15 +144,13 @@ export class RatingsService implements OnModuleInit {
 
   private toMessage(doc: RatingDocument): RatingMessage {
     return {
-      id: (doc as any)._id.toString(),
+      id: doc._id.toString(),
       userId: doc.userId.toString(),
       productId: doc.productId.toString(),
       orderId: doc.orderId?.toString(),
       stars: doc.stars,
       comment: doc.comment,
-      createdAt: (doc as any).createdAt
-        ? (doc as any).createdAt.toISOString()
-        : '',
+      createdAt: doc.createdAt ? doc.createdAt.toISOString() : '',
     };
   }
 }
