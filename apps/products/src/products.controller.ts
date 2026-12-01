@@ -1,12 +1,14 @@
 import { Controller } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
 import { ProductsService } from './products.service';
+import { StockReservationService } from './stock/stock-reservation.service';
 import type {
   CreateProductRequest,
   UpdateProductRequest,
   UpdateProductRatingRequest,
-  DecreaseProductStockRequest,
-  IncreaseProductStockRequest,
+  ReserveStockRequest,
+  StockReservation,
+  StockReservationRequest,
   Product,
   ListProductsRequest,
   ListProductsResponse,
@@ -20,7 +22,10 @@ import { PRODUCTS_SERVICE_NAME } from '@app/common';
 
 @Controller()
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    private readonly productsService: ProductsService,
+    private readonly stockReservations: StockReservationService,
+  ) {}
 
   @GrpcMethod(PRODUCTS_SERVICE_NAME, 'CreateProduct')
   async createProduct(data: CreateProductRequest): Promise<Product> {
@@ -63,23 +68,18 @@ export class ProductsController {
     return await this.productsService.updateRating(data.productId, data.rating);
   }
 
-  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'DecreaseProductStock')
-  async decreaseProductStock(
-    data: DecreaseProductStockRequest,
-  ): Promise<Product> {
-    return await this.productsService.decreaseStock(
-      data.productId,
-      data.quantity,
-    );
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'ReserveStock')
+  reserveStock(data: ReserveStockRequest): Promise<StockReservation> {
+    return this.stockReservations.reserve(data);
   }
 
-  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'IncreaseProductStock')
-  async increaseProductStock(
-    data: IncreaseProductStockRequest,
-  ): Promise<Product> {
-    return await this.productsService.increaseStock(
-      data.productId,
-      data.quantity,
-    );
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'ReleaseStock')
+  releaseStock(data: StockReservationRequest): Promise<StockReservation> {
+    return this.stockReservations.release(data.orderId);
+  }
+
+  @GrpcMethod(PRODUCTS_SERVICE_NAME, 'CommitStock')
+  commitStock(data: StockReservationRequest): Promise<StockReservation> {
+    return this.stockReservations.commit(data.orderId);
   }
 }

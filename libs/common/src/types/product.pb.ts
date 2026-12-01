@@ -52,14 +52,30 @@ export interface UpdateProductRatingRequest {
   rating: number;
 }
 
-export interface DecreaseProductStockRequest {
+export enum StockReservationStatus {
+  RESERVED = 'RESERVED',
+  RELEASED = 'RELEASED',
+  COMMITTED = 'COMMITTED',
+}
+
+export interface StockItem {
   productId: string;
   quantity: number;
 }
 
-export interface IncreaseProductStockRequest {
-  productId: string;
-  quantity: number;
+export interface ReserveStockRequest {
+  orderId: string;
+  items: StockItem[];
+}
+
+export interface StockReservationRequest {
+  orderId: string;
+}
+
+export interface StockReservation {
+  orderId: string;
+  status: StockReservationStatus;
+  items: StockItem[];
 }
 
 export interface GetProductRequest {
@@ -112,11 +128,8 @@ export interface ProductsServiceClient {
   UpdateProductRating(
     data: UpdateProductRatingRequest,
   ): Observable<Product>;
-  DecreaseProductStock(
-    data: DecreaseProductStockRequest,
-  ): Observable<Product>;
-  IncreaseProductStock(
-    data: IncreaseProductStockRequest,
-  ): Observable<Product>;
+  ReserveStock(data: ReserveStockRequest): Observable<StockReservation>;
+  ReleaseStock(data: StockReservationRequest): Observable<StockReservation>;
+  CommitStock(data: StockReservationRequest): Observable<StockReservation>;
 }
 

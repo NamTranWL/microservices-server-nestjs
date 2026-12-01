@@ -48,14 +48,27 @@ message UpdateProductRatingRequest {
   double rating = 2;
 }
 
-message DecreaseProductStockRequest {
+// ---- Stock reservations (order saga) ----
+
+message StockItem {
   string productId = 1;
   int32 quantity = 2;
 }
 
-message IncreaseProductStockRequest {
-  string productId = 1;
-  int32 quantity = 2;
+message ReserveStockRequest {
+  string orderId = 1;
+  repeated StockItem items = 2;
+}
+
+message StockReservationRequest {
+  string orderId = 1;
+}
+
+// status: RESERVED | RELEASED | COMMITTED
+message StockReservation {
+  string orderId = 1;
+  string status = 2;
+  repeated StockItem items = 3;
 }
 
 message GetProductRequest {
@@ -104,7 +117,12 @@ service ProductsService {
   rpc ListProducts (ListProductsRequest) returns (ListProductsResponse);
   rpc GetProductsByShop (GetProductsByShopRequest) returns (GetProductsByShopResponse);
   rpc UpdateProductRating (UpdateProductRatingRequest) returns (Product);
-  rpc DecreaseProductStock (DecreaseProductStockRequest) returns (Product);
-  rpc IncreaseProductStock (IncreaseProductStockRequest) returns (Product);
+  // All-or-nothing; idempotent per orderId.
+  rpc ReserveStock (ReserveStockRequest) returns (StockReservation);
+  // Returns reserved stock. Idempotent; with no reservation it records a
+  // RELEASED tombstone so a late ReserveStock for the order is refused.
+  rpc ReleaseStock (StockReservationRequest) returns (StockReservation);
+  // Makes the reservation final (order paid). Idempotent.
+  rpc CommitStock (StockReservationRequest) returns (StockReservation);
 }
 

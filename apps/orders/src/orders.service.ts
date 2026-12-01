@@ -23,13 +23,15 @@ import type {
   UsersServiceGrpc,
   User,
   Address,
-  GetProfileRequest,
-  GetAddressByIdRequest,
 } from '@app/common/types/user.pb';
 import { OrderStatus } from '@app/common/types/order.pb';
 import { USERS_SERVICE_NAME } from '@app/common/types/user.pb';
 import { applyDiscount } from '@app/common/money';
 import { isDuplicateKeyError } from '@app/common/mongo-errors';
+import {
+  extractGrpcCode,
+  extractGrpcMessage,
+} from '@app/common/grpc-error.util';
 import {
   canShopOwnerTransition,
   canTransition,
@@ -98,7 +100,7 @@ export class OrdersService implements OnModuleInit {
     let user: User;
     try {
       user = await lastValueFrom(
-        this.usersService.GetProfile({ id: data.userId } as GetProfileRequest),
+        this.usersService.GetProfile({ id: data.userId }),
       );
     } catch (err) {
       this.logger.error('Failed to fetch user profile', String(err));
@@ -123,7 +125,7 @@ export class OrdersService implements OnModuleInit {
         this.usersService.GetAddressById({
           id: user.defaultAddressId,
           userId: data.userId,
-        } as GetAddressByIdRequest),
+        }),
       );
     } catch (err) {
       this.logger.error('Failed to fetch default address', String(err));
@@ -240,11 +242,21 @@ export class OrdersService implements OnModuleInit {
       throw err;
     }
 
+    const orderId = created._id.toString();
     try {
-      await this.decreaseStockOrCompensate(
-        productResults.map(({ item }) => item),
+      await lastValueFrom(
+        this.productsService.ReserveStock({
+          orderId,
+          items: productResults.map(({ item }) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+          })),
+        }),
       );
     } catch (err) {
+      // On a timeout we cannot tell whether products reserved the stock, so
+      // always release: it is idempotent and blocks a late ReserveStock.
+      await this.releaseStockQuietly(orderId);
       // Keep the order as CANCELLED (not deleted) so a retry with the same
       // key sees the same outcome instead of placing a new order.
       await this.transition(
@@ -252,9 +264,12 @@ export class OrdersService implements OnModuleInit {
         OrderStatus.PENDING,
         OrderStatus.CANCELLED,
       );
+      const outOfStock =
+        extractGrpcCode(err) === status.FAILED_PRECONDITION ||
+        extractGrpcCode(err) === status.NOT_FOUND;
       throw new RpcException({
-        code: status.ABORTED,
-        message: `Failed to reserve stock: ${err instanceof Error ? err.message : 'Unknown error'}`,
+        code: outOfStock ? status.FAILED_PRECONDITION : status.ABORTED,
+        message: `Failed to reserve stock: ${extractGrpcMessage(err) ?? 'Unknown error'}`,
       });
     }
 
@@ -266,42 +281,16 @@ export class OrdersService implements OnModuleInit {
     return this.toOrderMessage(reserved ?? created);
   }
 
-  /**
-   * Decreases stock item by item. If one fails, restores the items already
-   * decreased and rethrows. Replaced by ReserveStock in the payment saga.
-   */
-  private async decreaseStockOrCompensate(
-    items: { productId: string; quantity: number }[],
-  ): Promise<void> {
-    const decreased: { productId: string; quantity: number }[] = [];
+  private async releaseStockQuietly(orderId: string): Promise<void> {
     try {
-      for (const item of items) {
-        await lastValueFrom(
-          this.productsService.DecreaseProductStock({
-            productId: item.productId,
-            quantity: item.quantity,
-          }),
-        );
-        decreased.push(item);
-      }
+      await lastValueFrom(this.productsService.ReleaseStock({ orderId }));
     } catch (err) {
-      this.logger.error('Stock decrease failed, rolling back', String(err));
-      await Promise.allSettled(
-        decreased.map((item) =>
-          lastValueFrom(
-            this.productsService.IncreaseProductStock({
-              productId: item.productId,
-              quantity: item.quantity,
-            }),
-          ).catch((rollbackErr) => {
-            this.logger.error(
-              `Failed to roll back stock for product ${item.productId}`,
-              String(rollbackErr),
-            );
-          }),
-        ),
+      // TODO(phase 4): the order sweeper must retry releases for CANCELLED
+      // orders; until then this leaves stock held and only logs.
+      this.logger.error(
+        `Failed to release stock for order ${orderId}`,
+        String(err),
       );
-      throw err;
     }
   }
 

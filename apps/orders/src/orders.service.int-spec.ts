@@ -39,10 +39,16 @@ const PRODUCT_B = new Types.ObjectId().toString();
 const slow = <T>(value: T, ms = 25): Observable<T> =>
   timer(ms).pipe(map(() => value));
 
+type ReserveRequest = {
+  orderId: string;
+  items: { productId: string; quantity: number }[];
+};
+
 class FakeProducts {
-  decreaseCalls: { productId: string; quantity: number }[] = [];
-  increaseCalls: { productId: string; quantity: number }[] = [];
-  failDecreaseFor = new Set<string>();
+  reserveCalls: ReserveRequest[] = [];
+  releaseCalls: string[] = [];
+  /** How the next ReserveStock calls fail, if at all. */
+  reserveFailure: 'out_of_stock' | 'timeout' | null = null;
 
   readonly products: Record<string, { price: number; discount: number }> = {
     [PRODUCT_A]: { price: 150_000, discount: 15 },
@@ -59,17 +65,26 @@ class FakeProducts {
       shopOwnerId: SHOP_OWNER_ID,
     });
 
-  DecreaseProductStock = (req: { productId: string; quantity: number }) => {
-    if (this.failDecreaseFor.has(req.productId)) {
-      return throwError(() => new Error('Insufficient stock'));
+  ReserveStock = (req: ReserveRequest) => {
+    if (this.reserveFailure === 'out_of_stock') {
+      return throwError(() => ({
+        code: GrpcStatus.FAILED_PRECONDITION,
+        details: 'Insufficient stock for product x',
+      }));
     }
-    this.decreaseCalls.push(req);
-    return slow({});
+    if (this.reserveFailure === 'timeout') {
+      return throwError(() => ({
+        code: GrpcStatus.DEADLINE_EXCEEDED,
+        details: 'Deadline exceeded',
+      }));
+    }
+    this.reserveCalls.push(req);
+    return slow({ orderId: req.orderId, status: 'RESERVED', items: req.items });
   };
 
-  IncreaseProductStock = (req: { productId: string; quantity: number }) => {
-    this.increaseCalls.push(req);
-    return slow({});
+  ReleaseStock = ({ orderId }: { orderId: string }) => {
+    this.releaseCalls.push(orderId);
+    return slow({ orderId, status: 'RELEASED', items: [] });
   };
 }
 
@@ -148,9 +163,9 @@ describe('OrdersService (MongoDB integration)', () => {
 
   beforeEach(async () => {
     await orderModel.deleteMany({});
-    products.decreaseCalls = [];
-    products.increaseCalls = [];
-    products.failDecreaseFor.clear();
+    products.reserveCalls = [];
+    products.releaseCalls = [];
+    products.reserveFailure = null;
   });
 
   describe('idempotency', () => {
@@ -162,9 +177,9 @@ describe('OrdersService (MongoDB integration)', () => {
 
       expect(second.id).toBe(first.id);
       expect(await orderModel.countDocuments()).toBe(1);
-      // Stock is decreased by the winner only.
-      expect(products.decreaseCalls).toEqual([
-        { productId: PRODUCT_A, quantity: 2 },
+      // Stock is reserved by the winner only, for its own order id.
+      expect(products.reserveCalls).toEqual([
+        { orderId: first.id, items: [{ productId: PRODUCT_A, quantity: 2 }] },
       ]);
     });
 
@@ -175,7 +190,7 @@ describe('OrdersService (MongoDB integration)', () => {
 
       expect(new Set(results.map((o) => o.id)).size).toBe(1);
       expect(await orderModel.countDocuments()).toBe(1);
-      expect(products.decreaseCalls).toHaveLength(1);
+      expect(products.reserveCalls).toHaveLength(1);
     });
 
     it('a later retry returns the stored order without touching stock', async () => {
@@ -183,7 +198,7 @@ describe('OrdersService (MongoDB integration)', () => {
       const retry = await service.createOrder(request());
 
       expect(retry).toEqual(first);
-      expect(products.decreaseCalls).toHaveLength(1);
+      expect(products.reserveCalls).toHaveLength(1);
     });
 
     it('item order does not matter for the same key', async () => {
@@ -247,29 +262,37 @@ describe('OrdersService (MongoDB integration)', () => {
       expect(order.status).toBe(OrderStatus.STOCK_RESERVED);
     });
 
-    it('cancels the order and restores stock when a decrease fails', async () => {
-      products.failDecreaseFor.add(PRODUCT_B);
-      const items = [
-        { productId: PRODUCT_A, quantity: 2 },
-        { productId: PRODUCT_B, quantity: 1 },
-      ];
+    it('cancels and releases when stock is insufficient', async () => {
+      products.reserveFailure = 'out_of_stock';
 
-      const failed = service.createOrder(request({ items }));
+      const failed = service.createOrder(request());
+      expect(grpcCode(await failed.catch((e: unknown) => e))).toBe(
+        GrpcStatus.FAILED_PRECONDITION,
+      );
+
+      const stored = await orderModel.findOne().lean();
+      expect(stored?.status).toBe(OrderStatus.CANCELLED);
+      expect(products.releaseCalls).toEqual([String(stored?._id)]);
+
+      // Retrying the same key returns the cancelled order, not a new one.
+      products.reserveFailure = null;
+      const retry = await service.createOrder(request());
+      expect(retry.status).toBe(OrderStatus.CANCELLED);
+      expect(await orderModel.countDocuments()).toBe(1);
+      expect(products.reserveCalls).toHaveLength(0);
+    });
+
+    it('releases on a timeout because the reservation outcome is unknown', async () => {
+      products.reserveFailure = 'timeout';
+
+      const failed = service.createOrder(request());
       expect(grpcCode(await failed.catch((e: unknown) => e))).toBe(
         GrpcStatus.ABORTED,
       );
 
-      expect(products.increaseCalls).toEqual([
-        { productId: PRODUCT_A, quantity: 2 },
-      ]);
       const stored = await orderModel.findOne().lean();
       expect(stored?.status).toBe(OrderStatus.CANCELLED);
-
-      // Retrying the same key returns the cancelled order, not a new one.
-      products.failDecreaseFor.clear();
-      const retry = await service.createOrder(request({ items }));
-      expect(retry.status).toBe(OrderStatus.CANCELLED);
-      expect(await orderModel.countDocuments()).toBe(1);
+      expect(products.releaseCalls).toEqual([String(stored?._id)]);
     });
   });
 
