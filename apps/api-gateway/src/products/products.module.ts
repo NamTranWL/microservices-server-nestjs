@@ -17,8 +17,7 @@ import { CloudinaryModule } from '@app/common';
           options: {
             url: '0.0.0.0:50054',
             package: 'products',
-            protoPath:
-              'proto/products.proto',
+            protoPath: 'proto/products.proto',
           },
         }),
       },

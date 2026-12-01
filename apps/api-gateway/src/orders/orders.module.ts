@@ -27,5 +27,3 @@ import { OrdersGatewayService } from './orders.service';
   providers: [OrdersGatewayService],
 })
 export class OrdersHttpModule {}
-
-

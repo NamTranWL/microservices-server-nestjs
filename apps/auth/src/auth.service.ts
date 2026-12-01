@@ -18,10 +18,7 @@ import type { RegisterDto } from './dto/register.dto';
 //   User,
 // } from './grpc/users-client.interfaces';
 
-import type {
-  User,
-  UsersServiceGrpc
-} from "@app/common/types/user.pb"
+import type { User, UsersServiceGrpc } from '@app/common/types/user.pb';
 import { RegisterRequest } from '@app/common';
 import { UserRole } from '@app/common/enums/user-role.enum';
 
@@ -152,7 +149,6 @@ export class AuthService {
       });
     }
   }
-  
 
   async me(data: { userId: string }) {
     try {

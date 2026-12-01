@@ -203,7 +203,7 @@ export class UsersService implements OnModuleInit {
     if (data.nationality !== undefined) user.nationality = data.nationality;
     if (data.phone !== undefined) user.phone = data.phone;
     if (data.avatar !== undefined) user.avatar = data.avatar;
-    
+
     // Handle defaultAddressId - validate that address belongs to user
     if (data.defaultAddressId !== undefined) {
       if (data.defaultAddressId) {
@@ -266,7 +266,7 @@ export class UsersService implements OnModuleInit {
     });
     return this.toShopResponse(newShop);
   }
-  
+
   async getShopByUserId(userId: string): Promise<ShopInterface> {
     const shop = await this.shopModel.findOne({ ownerId: userId }).exec();
     if (!shop) {
@@ -279,7 +279,9 @@ export class UsersService implements OnModuleInit {
   }
 
   async updateShop(data: UpdateShopRequest): Promise<ShopInterface> {
-    const shop = await this.shopModel.findByIdAndUpdate(data.id, data, { new: true }).exec();
+    const shop = await this.shopModel
+      .findByIdAndUpdate(data.id, data, { new: true })
+      .exec();
     if (shop?.ownerId.toString() !== data.ownerId) {
       throw new RpcException({
         code: status.PERMISSION_DENIED,
@@ -307,7 +309,7 @@ export class UsersService implements OnModuleInit {
 
     shop.status = data.status;
     await shop.save();
-    
+
     return this.toShopResponse(shop);
   }
 
@@ -315,7 +317,12 @@ export class UsersService implements OnModuleInit {
     page: number = 1,
     limit: number = 10,
     status?: string,
-  ): Promise<{ shops: ShopInterface[]; total: number; page: number; limit: number }> {
+  ): Promise<{
+    shops: ShopInterface[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
     const skip = (page - 1) * limit;
     const query: any = {};
 

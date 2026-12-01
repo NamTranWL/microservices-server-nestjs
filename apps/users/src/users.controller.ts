@@ -125,7 +125,7 @@ export class UsersController {
   }
 
   @GrpcMethod('UsersService', 'GetProfile')
-  async GetProfile(data: GetProfileRequest): Promise <User> {
+  async GetProfile(data: GetProfileRequest): Promise<User> {
     return await this.usersService.findById(data.id);
   }
 
@@ -148,7 +148,6 @@ export class UsersController {
   async GetAddressesByUserId(
     data: GetAddressesByUserIdRequest,
   ): Promise<GetAddressesByUserIdResponse> {
-
     const addresses = await this.usersService.getAddressesByUserId(data);
     return addresses;
   }

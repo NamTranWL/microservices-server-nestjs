@@ -49,14 +49,9 @@ export class RatingsService implements OnModuleInit {
           rating,
         } as UpdateProductRatingRequest),
       );
-      this.logger.log(
-        `Updated product ${productId} rating to ${rating}`,
-      );
+      this.logger.log(`Updated product ${productId} rating to ${rating}`);
     } catch (error) {
-      this.logger.error(
-        `Failed to update product ${productId} rating:`,
-        error,
-      );
+      this.logger.error(`Failed to update product ${productId} rating:`, error);
     }
   }
 
@@ -97,9 +92,7 @@ export class RatingsService implements OnModuleInit {
     return this.toMessage(doc);
   }
 
-  async getProductSummary(
-    productId: string,
-  ): Promise<ProductRatingSummary> {
+  async getProductSummary(productId: string): Promise<ProductRatingSummary> {
     const res = await this.ratingModel
       .aggregate([
         { $match: { productId } },

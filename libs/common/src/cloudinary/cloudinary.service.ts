@@ -32,7 +32,7 @@ export class CloudinaryService {
         .upload_stream(uploadOptions, (error, result) => {
           if (error) {
             this.logger.error('Cloudinary upload error:', error);
-            reject(error);
+            reject(new Error(error.message));
           } else {
             resolve(result as UploadApiResponse);
           }
@@ -69,4 +69,3 @@ export class CloudinaryService {
     }
   }
 }
-

@@ -22,7 +22,12 @@ export class UploadController {
     }
 
     // Validate file types
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+    const allowedMimeTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/jpg',
+      'image/webp',
+    ];
     const invalidFiles = files.filter(
       (file) => !allowedMimeTypes.includes(file.mimetype),
     );
@@ -53,4 +58,3 @@ export class UploadController {
     }
   }
 }
-

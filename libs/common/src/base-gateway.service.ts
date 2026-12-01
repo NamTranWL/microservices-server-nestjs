@@ -101,4 +101,3 @@ export abstract class BaseGatewayService {
     return 'Unknown error occurred';
   }
 }
-

@@ -84,4 +84,3 @@ export class RatingsController {
     return this.ratingsService.listProductRatings(request);
   }
 }
-

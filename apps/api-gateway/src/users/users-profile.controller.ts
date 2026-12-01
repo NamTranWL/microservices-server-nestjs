@@ -32,13 +32,16 @@ export class UsersProfileController {
   @Auth()
   @UseInterceptors(FileInterceptor('avatar'))
   async updateProfile(
-    @Body() body: UpdateProfileDto,     
+    @Body() body: UpdateProfileDto,
     @Req() req: any,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<User> {
-    let updateData: UpdateProfileRequest = { id: req.user.id, ...body };
+    const updateData: UpdateProfileRequest = { id: req.user.id, ...body };
     if (file) {
-      const uploadResult = await this.cloudinaryService.uploadImage(file, 'users-avatar');
+      const uploadResult = await this.cloudinaryService.uploadImage(
+        file,
+        'users-avatar',
+      );
       updateData.avatar = uploadResult.secure_url;
     }
     return this.usersService.updateProfile(updateData);

@@ -17,8 +17,7 @@ import { CloudinaryModule } from '@app/common';
         useFactory: (config: ConfigService) => ({
           transport: Transport.GRPC,
           options: {
-            url:
-              config.get<string>('RATINGS_GRPC_URL') || '0.0.0.0:50056',
+            url: config.get<string>('RATINGS_GRPC_URL') || '0.0.0.0:50056',
             package: 'ratings',
             protoPath:
               config.get<string>('RATINGS_PROTO_PATH') ||
@@ -33,4 +32,3 @@ import { CloudinaryModule } from '@app/common';
   providers: [RatingsService],
 })
 export class RatingsHttpModule {}
-

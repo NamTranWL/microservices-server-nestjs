@@ -55,7 +55,7 @@ export class ProductsService {
   async findById(id: string): Promise<ProductInterface> {
     if (!isValidObjectId(id)) {
       throw new RpcException({
-        code: status.INVALID_ARGUMENT, 
+        code: status.INVALID_ARGUMENT,
         message: 'Invalid Product ID format',
       });
     }
@@ -78,13 +78,11 @@ export class ProductsService {
       .exec();
 
     return {
-      products: products.map((product) => this.toProductMessage(product))
+      products: products.map((product) => this.toProductMessage(product)),
     };
   }
 
-  async update(
-    data: UpdateProductRequest,
-  ): Promise<ProductInterface> {
+  async update(data: UpdateProductRequest): Promise<ProductInterface> {
     const product = await this.productModel.findById(data.id).exec();
 
     if (!product) {
@@ -109,7 +107,8 @@ export class ProductsService {
     if (data.category !== undefined) product.category = data.category;
     if (data.stock !== undefined) product.stock = data.stock;
     if (data.images !== undefined) product.images = data.images;
-    if (data.thumbnailUrl !== undefined) product.thumbnailUrl = data.thumbnailUrl;
+    if (data.thumbnailUrl !== undefined)
+      product.thumbnailUrl = data.thumbnailUrl;
     if (data.discount !== undefined) product.discount = data.discount;
 
     await product.save();
@@ -256,10 +255,9 @@ export class ProductsService {
     // Check if stock went negative (shouldn't happen if validation was done)
     if (product.stock < 0) {
       // Rollback
-      await this.productModel.findByIdAndUpdate(
-        productId,
-        { $inc: { stock: quantity } },
-      );
+      await this.productModel.findByIdAndUpdate(productId, {
+        $inc: { stock: quantity },
+      });
       throw new RpcException({
         code: status.FAILED_PRECONDITION,
         message: 'Insufficient stock',

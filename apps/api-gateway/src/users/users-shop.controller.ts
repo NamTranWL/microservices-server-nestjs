@@ -15,12 +15,12 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Auth } from '../auth/auth.decorator';
 import { UserRole } from '@app/common/enums/user-role.enum';
 import { UsersService } from './users.service';
+import { RegisterShopDto, UpdateShopDto, ReviewShopDto } from './users.dto';
 import {
-  RegisterShopDto,
-  UpdateShopDto,
-  ReviewShopDto,
-} from './users.dto';
-import { RegisterShopRequest, ShopStatus, UpdateShopRequest } from '@app/common/types/user.pb';
+  RegisterShopRequest,
+  ShopStatus,
+  UpdateShopRequest,
+} from '@app/common/types/user.pb';
 import { CloudinaryService } from '@app/common';
 
 @Controller('users/shops')
@@ -39,7 +39,7 @@ export class UsersShopController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const ownerId = req.user.id;
-    let updateData: RegisterShopRequest = {...body, ownerId};
+    const updateData: RegisterShopRequest = { ...body, ownerId };
 
     // Upload logo to Cloudinary if provided
     if (file) {
@@ -87,12 +87,12 @@ export class UsersShopController {
   async updateShop(
     @Param('id') id: string,
     @Body() body: UpdateShopDto,
-    @Request() req: any,  
+    @Request() req: any,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const ownerId = req.user.id;
 
-    let updateData: UpdateShopRequest = {...body, ownerId, id};
+    const updateData: UpdateShopRequest = { ...body, ownerId, id };
     // Upload logo to Cloudinary if provided
     if (file) {
       const uploadResult = await this.cloudinaryService.uploadImage(
@@ -107,18 +107,13 @@ export class UsersShopController {
 
   @Post('review/:id')
   @Auth(UserRole.ADMIN)
-  async reviewShop(
-    @Param('id') id: string,
-    @Body() body: ReviewShopDto,
-  ) {
+  async reviewShop(@Param('id') id: string, @Body() body: ReviewShopDto) {
     // Validate status chỉ cho phép ACTIVE hoặc REJECTED
     if (
       body.status !== ShopStatus.ACTIVE &&
       body.status !== ShopStatus.REJECTED
     ) {
-      throw new BadRequestException(
-        'Status must be ACTIVE or REJECTED',
-      );
+      throw new BadRequestException('Status must be ACTIVE or REJECTED');
     }
 
     return this.usersService.reviewShop({
@@ -127,4 +122,3 @@ export class UsersShopController {
     });
   }
 }
-

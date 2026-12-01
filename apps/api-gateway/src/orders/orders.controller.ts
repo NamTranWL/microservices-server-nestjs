@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Query, Req, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  Put,
+} from '@nestjs/common';
 
 import { Auth } from '../auth/auth.decorator';
 import type { AuthenticatedUser } from '../auth/jwt.strategy';
@@ -20,10 +29,7 @@ export class OrdersHttpController {
 
   @Post()
   @Auth()
-  async create(
-    @Req() req: RequestWithUser,
-    @Body() body: CreateOrderDto,
-  ) {
+  async create(@Req() req: RequestWithUser, @Body() body: CreateOrderDto) {
     return this.ordersService.createOrder(req.user, body);
   }
 
@@ -47,10 +53,7 @@ export class OrdersHttpController {
 
   @Get(':id')
   @Auth()
-  async getOrder(
-    @Req() req: RequestWithUser,
-    @Param('id') id: string,
-  ) {
+  async getOrder(@Req() req: RequestWithUser, @Param('id') id: string) {
     return this.ordersService.getOrder(req.user, id);
   }
 
@@ -64,5 +67,3 @@ export class OrdersHttpController {
     return this.ordersService.updateOrderStatus(req.user, id, body);
   }
 }
-
-

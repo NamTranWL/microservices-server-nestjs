@@ -10,7 +10,7 @@ import {
   IsInt,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-  
+
 export class CreateProductDto {
   @IsString()
   @IsNotEmpty()
@@ -76,7 +76,3 @@ export class UpdateProductDto {
   @Max(100)
   discount?: number;
 }
-  
-  
-  
-  

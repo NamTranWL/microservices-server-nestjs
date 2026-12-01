@@ -27,16 +27,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
       if (typeof exceptionResponse === 'string') {
         message = exceptionResponse;
-      } else if (
-        exceptionResponse &&
-        typeof exceptionResponse === 'object'
-      ) {
+      } else if (exceptionResponse && typeof exceptionResponse === 'object') {
         // Lấy message từ exception response
         const responseObj = exceptionResponse as any;
-        message =
-          (Array.isArray(responseObj.message)
-            ? responseObj.message.join(', ')
-            : exception.message);
+        message = Array.isArray(responseObj.message)
+          ? responseObj.message.join(', ')
+          : exception.message;
       }
     } else if (exception instanceof Error) {
       message = exception.message;
@@ -51,4 +47,3 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json(errorResponse);
   }
 }
-

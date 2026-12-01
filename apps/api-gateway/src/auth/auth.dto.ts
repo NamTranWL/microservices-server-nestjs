@@ -1,5 +1,12 @@
 import { LoginRequest } from '@app/common/types/auth.pb';
-import { IsEmail, IsString, MinLength, IsNotEmpty, IsEnum, IsOptional } from 'class-validator';
+import {
+  IsEmail,
+  IsString,
+  MinLength,
+  IsNotEmpty,
+  IsEnum,
+  IsOptional,
+} from 'class-validator';
 import { UserRole } from '@app/common/enums/user-role.enum';
 
 export class LoginDto implements LoginRequest {

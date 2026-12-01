@@ -23,9 +23,7 @@ export class AuthGatewayController {
   }
 
   @Get('activate')
-  async activate(
-    @Query() query: VerifyEmailDto,
-  ) {
+  async activate(@Query() query: VerifyEmailDto) {
     return this.authGatewayService.activate(query);
   }
 }

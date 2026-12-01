@@ -98,10 +98,9 @@ export class Order {
 }
 
 export const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
-export const ShippingAddressSchema = SchemaFactory.createForClass(ShippingAddress);
+export const ShippingAddressSchema =
+  SchemaFactory.createForClass(ShippingAddress);
 export const OrderSchema = SchemaFactory.createForClass(Order);
 
 OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ shopOwnerId: 1, createdAt: -1 });
-
-

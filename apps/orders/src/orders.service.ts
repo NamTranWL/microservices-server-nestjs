@@ -139,9 +139,11 @@ export class OrdersService implements OnModuleInit {
     );
 
     // Validate all products are from the same shop
-    const shopOwnerIds = productResults.map(({ product }) => product.shopOwnerId);
+    const shopOwnerIds = productResults.map(
+      ({ product }) => product.shopOwnerId,
+    );
     const uniqueShopOwnerIds = [...new Set(shopOwnerIds)];
-    
+
     if (uniqueShopOwnerIds.length > 1) {
       throw new RpcException({
         code: status.INVALID_ARGUMENT,
@@ -186,12 +188,13 @@ export class OrdersService implements OnModuleInit {
       totalAmount,
       status: 'PENDING' as OrderStatus,
       shippingAddress,
-      paymentMethod: data.paymentMethod as PaymentMethod,
+      paymentMethod: data.paymentMethod,
     });
 
     // Decrease stock for all products in the order
     // Track which products have been successfully decreased for rollback
-    const decreasedProducts: Array<{ productId: string; quantity: number }> = [];
+    const decreasedProducts: Array<{ productId: string; quantity: number }> =
+      [];
 
     try {
       // Process stock decrease sequentially to track progress
@@ -354,7 +357,8 @@ export class OrdersService implements OnModuleInit {
     }
 
     // Validate shop owner
-    const orderShopOwnerId = order.shopOwnerId?.toString?.() ?? order.shopOwnerId;
+    const orderShopOwnerId =
+      order.shopOwnerId?.toString?.() ?? order.shopOwnerId;
     if (orderShopOwnerId !== shopOwnerId) {
       throw new RpcException({
         code: status.PERMISSION_DENIED,
@@ -379,9 +383,7 @@ export class OrdersService implements OnModuleInit {
     };
   }
 
-  private toShippingAddressMessage(
-    address: any,
-  ): ShippingAddressMessage {
+  private toShippingAddressMessage(address: any): ShippingAddressMessage {
     return {
       name: address.name,
       phone: address.phone,
@@ -412,5 +414,3 @@ export class OrdersService implements OnModuleInit {
     };
   }
 }
-
-

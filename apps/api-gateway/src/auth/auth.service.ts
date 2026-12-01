@@ -50,9 +50,7 @@ export class AuthGatewayService
 
   async login(body: LoginDto) {
     try {
-      return await lastValueFrom(
-        this.authService.Login(body),
-      );
+      return await lastValueFrom(this.authService.Login(body));
     } catch (error) {
       this.handleGrpcError(error);
     }
@@ -65,11 +63,7 @@ export class AuthGatewayService
     }
 
     try {
-      return await lastValueFrom(
-        this.authService.Register(
-          body,
-        ),
-      );
+      return await lastValueFrom(this.authService.Register(body));
     } catch (error: any) {
       const msg = String(error?.message || '').toLowerCase();
       const isTransportError =
@@ -158,51 +152,35 @@ export class AuthGatewayService
     const lower = details.toLowerCase();
 
     if (code === GrpcStatus.UNAUTHENTICATED) {
-      throw new UnauthorizedException(
-        details || 'Invalid credentials',
-      );
+      throw new UnauthorizedException(details || 'Invalid credentials');
     }
 
     if (code === GrpcStatus.ALREADY_EXISTS) {
-      throw new BadRequestException(
-        details || 'Resource already exists',
-      );
+      throw new BadRequestException(details || 'Resource already exists');
     }
 
     if (code === GrpcStatus.INVALID_ARGUMENT) {
-      throw new BadRequestException(
-        details || 'Invalid request',
-      );
+      throw new BadRequestException(details || 'Invalid request');
     }
 
     if (code === GrpcStatus.NOT_FOUND) {
-      throw new BadRequestException(
-        details || 'Resource not found',
-      );
+      throw new BadRequestException(details || 'Resource not found');
     }
 
     if (code === GrpcStatus.FAILED_PRECONDITION) {
-      throw new GoneException(
-        details || 'Link is no longer valid',
-      );
+      throw new GoneException(details || 'Link is no longer valid');
     }
 
     if (lower.includes('expired')) {
-      throw new GoneException(
-        details || 'Link is no longer valid',
-      );
+      throw new GoneException(details || 'Link is no longer valid');
     }
 
     if (lower.includes('invalid') || lower.includes('bad request')) {
-      throw new BadRequestException(
-        details || 'Invalid request',
-      );
+      throw new BadRequestException(details || 'Invalid request');
     }
 
     if (lower.includes('exists')) {
-      throw new BadRequestException(
-        details || 'Resource already exists',
-      );
+      throw new BadRequestException(details || 'Resource already exists');
     }
 
     this.logger.error('Unhandled gRPC error', { error, code, details });

@@ -117,7 +117,7 @@ export class ProductsController {
     },
   ) {
     const shopOwnerId = req.user.id;
-    let updateData: any = { ...body, id, shopOwnerId };
+    const updateData: any = { ...body, id, shopOwnerId };
 
     // Upload thumbnail to Cloudinary if provided
     if (files?.thumbnail && files.thumbnail.length > 0) {

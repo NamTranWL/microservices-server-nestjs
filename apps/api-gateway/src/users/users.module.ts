@@ -19,7 +19,8 @@ import { CloudinaryModule } from '@app/common';
           options: {
             url: config.get<string>('USERS_GRPC_URL') || '0.0.0.0:50053',
             package: 'users',
-            protoPath: config.get<string>('USERS_PROTO_PATH') || 'proto/users.proto',
+            protoPath:
+              config.get<string>('USERS_PROTO_PATH') || 'proto/users.proto',
           },
         }),
       },
@@ -34,4 +35,3 @@ import { CloudinaryModule } from '@app/common';
   providers: [UsersService],
 })
 export class UsersHttpModule {}
-

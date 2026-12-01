@@ -50,4 +50,3 @@ export const ProductSchema = SchemaFactory.createForClass(Product);
 // Create compound indexes for common queries
 ProductSchema.index({ category: 1, price: 1 });
 ProductSchema.index({ shopOwnerId: 1, createdAt: -1 });
-
