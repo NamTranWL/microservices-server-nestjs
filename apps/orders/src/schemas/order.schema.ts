@@ -18,14 +18,28 @@ export class OrderItem {
   @Prop({ required: true, min: 1 })
   quantity: number;
 
-  @Prop({ required: true, min: 0 })
-  originalPrice: number;
+  @Prop({
+    required: true,
+    min: 0,
+    validate: {
+      validator: Number.isSafeInteger,
+      message: '{PATH} must be an integer amount of VND',
+    },
+  })
+  originalPrice: number; // VND
 
   @Prop({ required: true, min: 0, max: 100, default: 0 })
   discount: number;
 
-  @Prop({ required: true, min: 0 })
-  price: number; // Price after discount
+  @Prop({
+    required: true,
+    min: 0,
+    validate: {
+      validator: Number.isSafeInteger,
+      message: '{PATH} must be an integer amount of VND',
+    },
+  })
+  price: number; // VND, after discount
 }
 
 @Schema({ _id: false })
@@ -48,7 +62,11 @@ export class ShippingAddress {
   @Prop({ required: true })
   street: string;
 
-  @Prop({ enum: Object.values(AddressType), default: AddressType.HOME })
+  @Prop({
+    type: String,
+    enum: Object.values(AddressType),
+    default: AddressType.HOME,
+  })
   type: AddressType;
 }
 
@@ -73,10 +91,18 @@ export class Order {
   @Prop({ type: [OrderItem], default: [] })
   items: OrderItem[];
 
-  @Prop({ required: true, min: 0 })
-  totalAmount: number;
+  @Prop({
+    required: true,
+    min: 0,
+    validate: {
+      validator: Number.isSafeInteger,
+      message: '{PATH} must be an integer amount of VND',
+    },
+  })
+  totalAmount: number; // VND
 
   @Prop({
+    type: String,
     required: true,
     enum: Object.values(OrderStatus),
     default: OrderStatus.PENDING,
@@ -87,11 +113,20 @@ export class Order {
   shippingAddress: ShippingAddress;
 
   @Prop({
+    type: String,
     required: true,
     enum: Object.values(PaymentMethod),
-    default: PaymentMethod.CASH,
+    default: PaymentMethod.VNPAY,
   })
   paymentMethod: PaymentMethod;
+
+  /** Client-supplied Idempotency-Key, unique per user. */
+  @Prop({ required: true, trim: true, maxlength: 255 })
+  idempotencyKey: string;
+
+  /** Fingerprint of the create request, to reject key reuse with other data. */
+  @Prop({ required: true })
+  requestHash: string;
 
   createdAt?: Date;
   updatedAt?: Date;
@@ -104,3 +139,11 @@ export const OrderSchema = SchemaFactory.createForClass(Order);
 
 OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ shopOwnerId: 1, createdAt: -1 });
+// One order per (user, Idempotency-Key). Concurrent duplicates fail with E11000.
+OrderSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  },
+);

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Query,
@@ -12,6 +13,7 @@ import {
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Auth } from '../auth/auth.decorator';
 import { OrdersGatewayService } from './orders.service';
+import { IDEMPOTENCY_KEY_HEADER, parseIdempotencyKey } from './idempotency-key';
 import {
   CreateOrderDto,
   ListUserOrdersQueryDto,
@@ -22,10 +24,22 @@ import {
 export class OrdersHttpController {
   constructor(private readonly ordersService: OrdersGatewayService) {}
 
+  /**
+   * Requires an `Idempotency-Key` header (e.g. a UUID generated per checkout).
+   * Retrying with the same key returns the same order instead of a new one.
+   */
   @Post()
   @Auth()
-  async create(@Req() req: AuthenticatedRequest, @Body() body: CreateOrderDto) {
-    return this.ordersService.createOrder(req.user, body);
+  async create(
+    @Req() req: AuthenticatedRequest,
+    @Headers(IDEMPOTENCY_KEY_HEADER) idempotencyKey: string | undefined,
+    @Body() body: CreateOrderDto,
+  ) {
+    return this.ordersService.createOrder(
+      req.user,
+      body,
+      parseIdempotencyKey(idempotencyKey),
+    );
   }
 
   @Get('my-orders')

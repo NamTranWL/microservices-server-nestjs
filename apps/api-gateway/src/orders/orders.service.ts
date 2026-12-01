@@ -48,6 +48,7 @@ export class OrdersGatewayService
   async createOrder(
     user: AuthenticatedUser,
     body: CreateOrderDto,
+    idempotencyKey: string,
   ): Promise<Order> {
     try {
       const req: CreateOrderRequest = {
@@ -57,6 +58,7 @@ export class OrdersGatewayService
           quantity: i.quantity,
         })),
         paymentMethod: body.paymentMethod,
+        idempotencyKey,
       };
 
       return await lastValueFrom(this.ordersService.CreateOrder(req));

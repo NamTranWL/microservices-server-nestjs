@@ -6,6 +6,7 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { Order, OrderSchema } from './schemas/order.schema';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { Order, OrderSchema } from './schemas/order.schema';
             options: {
               url: config.get<string>('PRODUCTS_GRPC_URL') || '0.0.0.0:50054',
               package: 'products',
+              loader: GRPC_LOADER_OPTIONS,
               protoPath:
                 config.get<string>('PRODUCTS_PROTO_PATH') ||
                 'proto/products.proto',
@@ -52,6 +54,7 @@ import { Order, OrderSchema } from './schemas/order.schema';
             options: {
               url: config.get<string>('USERS_GRPC_URL') || '0.0.0.0:50052',
               package: 'users',
+              loader: GRPC_LOADER_OPTIONS,
               protoPath:
                 config.get<string>('USERS_PROTO_PATH') || 'proto/users.proto',
             },

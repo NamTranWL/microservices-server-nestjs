@@ -5,3 +5,5 @@ allowBuilds:
   '@nestjs/core': false # opencollective banner only
   core-js: false # postinstall banner only
   protobufjs: false # version check only
+  cpu-features: false # optional native speedup for ssh2 (testcontainers)
+  ssh2: false # optional native crypto; pure JS fallback is used

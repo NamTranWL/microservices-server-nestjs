@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import type { ClientGrpc } from '@nestjs/microservices';
-import type { Model } from 'mongoose';
+import type { FilterQuery, Model, Types } from 'mongoose';
 import { lastValueFrom } from 'rxjs';
 
 import type {
@@ -13,7 +13,6 @@ import type {
   ListShopOrdersRequest,
   Order as OrderMessage,
   OrderItem as OrderItemMessage,
-  OrderStatus,
   ShippingAddress as ShippingAddressMessage,
 } from '@app/common/types/order.pb';
 import type {
@@ -27,7 +26,19 @@ import type {
   GetProfileRequest,
   GetAddressByIdRequest,
 } from '@app/common/types/user.pb';
+import { OrderStatus } from '@app/common/types/order.pb';
 import { USERS_SERVICE_NAME } from '@app/common/types/user.pb';
+import { applyDiscount } from '@app/common/money';
+import { isDuplicateKeyError } from '@app/common/mongo-errors';
+import {
+  canShopOwnerTransition,
+  canTransition,
+  isOrderStatus,
+} from './order-state-machine';
+import {
+  MAX_IDEMPOTENCY_KEY_LENGTH,
+  hashCreateOrderRequest,
+} from './create-order-hash';
 import {
   Order,
   OrderDocument,
@@ -63,6 +74,24 @@ export class OrdersService implements OnModuleInit {
         code: status.INVALID_ARGUMENT,
         message: 'Order must contain at least one item',
       });
+    }
+
+    const idempotencyKey = data.idempotencyKey?.trim();
+    if (!idempotencyKey || idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT,
+        message: `idempotencyKey is required (1-${MAX_IDEMPOTENCY_KEY_LENGTH} characters)`,
+      });
+    }
+    const requestHash = hashCreateOrderRequest(data);
+
+    // Fast path: this key was already used, return the same order.
+    const existing = await this.findByIdempotencyKey(
+      data.userId,
+      idempotencyKey,
+    );
+    if (existing) {
+      return this.replay(existing, requestHash);
     }
 
     // Get user profile to check defaultAddressId
@@ -166,8 +195,7 @@ export class OrdersService implements OnModuleInit {
     const orderItems = productResults.map(({ item, product }) => {
       const originalPrice = product.price;
       const discount = product.discount || 0;
-      // Calculate price after discount: price * (1 - discount/100)
-      const discountedPrice = originalPrice * (1 - discount / 100);
+      const discountedPrice = applyDiscount(originalPrice, discount);
 
       return {
         productId: product.id,
@@ -184,106 +212,137 @@ export class OrdersService implements OnModuleInit {
       0,
     );
 
-    // Create order first
-    const created = await this.orderModel.create({
-      userId: data.userId,
-      shopOwnerId: shopOwnerId,
-      items: orderItems,
-      totalAmount,
-      status: 'PENDING' as OrderStatus,
-      shippingAddress,
-      paymentMethod: data.paymentMethod,
-    });
-
-    // Decrease stock for all products in the order
-    // Track which products have been successfully decreased for rollback
-    const decreasedProducts: Array<{ productId: string; quantity: number }> =
-      [];
+    let created: OrderDocument;
+    try {
+      created = await this.orderModel.create({
+        userId: data.userId,
+        shopOwnerId: shopOwnerId,
+        items: orderItems,
+        totalAmount,
+        status: OrderStatus.PENDING,
+        shippingAddress,
+        paymentMethod: data.paymentMethod,
+        idempotencyKey,
+        requestHash,
+      });
+    } catch (err) {
+      // A concurrent request with the same key won the race: return its order.
+      // Stock is only touched after this insert, so the loser changed nothing.
+      if (isDuplicateKeyError(err)) {
+        const winner = await this.findByIdempotencyKey(
+          data.userId,
+          idempotencyKey,
+        );
+        if (winner) {
+          return this.replay(winner, requestHash);
+        }
+      }
+      throw err;
+    }
 
     try {
-      // Process stock decrease sequentially to track progress
-      for (const { item } of productResults) {
-        try {
-          await lastValueFrom(
-            this.productsService.DecreaseProductStock({
+      await this.decreaseStockOrCompensate(
+        productResults.map(({ item }) => item),
+      );
+    } catch (err) {
+      // Keep the order as CANCELLED (not deleted) so a retry with the same
+      // key sees the same outcome instead of placing a new order.
+      await this.transition(
+        created._id,
+        OrderStatus.PENDING,
+        OrderStatus.CANCELLED,
+      );
+      throw new RpcException({
+        code: status.ABORTED,
+        message: `Failed to reserve stock: ${err instanceof Error ? err.message : 'Unknown error'}`,
+      });
+    }
+
+    const reserved = await this.transition(
+      created._id,
+      OrderStatus.PENDING,
+      OrderStatus.STOCK_RESERVED,
+    );
+    return this.toOrderMessage(reserved ?? created);
+  }
+
+  /**
+   * Decreases stock item by item. If one fails, restores the items already
+   * decreased and rethrows. Replaced by ReserveStock in the payment saga.
+   */
+  private async decreaseStockOrCompensate(
+    items: { productId: string; quantity: number }[],
+  ): Promise<void> {
+    const decreased: { productId: string; quantity: number }[] = [];
+    try {
+      for (const item of items) {
+        await lastValueFrom(
+          this.productsService.DecreaseProductStock({
+            productId: item.productId,
+            quantity: item.quantity,
+          }),
+        );
+        decreased.push(item);
+      }
+    } catch (err) {
+      this.logger.error('Stock decrease failed, rolling back', String(err));
+      await Promise.allSettled(
+        decreased.map((item) =>
+          lastValueFrom(
+            this.productsService.IncreaseProductStock({
               productId: item.productId,
               quantity: item.quantity,
             }),
-          );
-          // Track successful decrease
-          decreasedProducts.push({
-            productId: item.productId,
-            quantity: item.quantity,
-          });
-        } catch (err) {
-          // If any product fails, rollback all previously decreased stocks
-          this.logger.error(
-            `Failed to decrease stock for product ${item.productId}, rolling back`,
-            String(err),
-          );
-
-          // Rollback all previously decreased stocks
-          await Promise.allSettled(
-            decreasedProducts.map((decreased) =>
-              lastValueFrom(
-                this.productsService.IncreaseProductStock({
-                  productId: decreased.productId,
-                  quantity: decreased.quantity,
-                }),
-              ).catch((rollbackErr) => {
-                this.logger.error(
-                  `Failed to rollback stock for product ${decreased.productId}`,
-                  String(rollbackErr),
-                );
-              }),
-            ),
-          );
-
-          // Delete the order
-          await this.orderModel.findByIdAndDelete(created._id).exec();
-
-          throw new RpcException({
-            code: status.INTERNAL,
-            message: `Failed to process order: ${err instanceof Error ? err.message : 'Unknown error'}`,
-          });
-        }
-      }
-    } catch (err) {
-      // If it's already an RpcException, rethrow it
-      if (err instanceof RpcException) {
-        throw err;
-      }
-
-      // Unexpected error - rollback and cleanup
-      this.logger.error('Unexpected error during stock decrease', String(err));
-
-      // Rollback all decreased stocks
-      await Promise.allSettled(
-        decreasedProducts.map((decreased) =>
-          lastValueFrom(
-            this.productsService.IncreaseProductStock({
-              productId: decreased.productId,
-              quantity: decreased.quantity,
-            }),
           ).catch((rollbackErr) => {
             this.logger.error(
-              `Failed to rollback stock for product ${decreased.productId}`,
+              `Failed to roll back stock for product ${item.productId}`,
               String(rollbackErr),
             );
           }),
         ),
       );
+      throw err;
+    }
+  }
 
-      // Delete the order
-      await this.orderModel.findByIdAndDelete(created._id).exec();
+  private findByIdempotencyKey(
+    userId: string,
+    idempotencyKey: string,
+  ): Promise<OrderDocument | null> {
+    return this.orderModel.findOne({ userId, idempotencyKey }).exec();
+  }
 
+  private replay(order: OrderDocument, requestHash: string): OrderMessage {
+    if (order.requestHash !== requestHash) {
       throw new RpcException({
-        code: status.INTERNAL,
-        message: 'Failed to process order. Please try again.',
+        code: status.INVALID_ARGUMENT,
+        message:
+          'Idempotency-Key was already used with a different request body',
       });
     }
+    return this.toOrderMessage(order);
+  }
 
-    return this.toOrderMessage(created);
+  /**
+   * Compare-and-set status change: succeeds only if the order is still in
+   * `from`. Returns null when another writer changed it first.
+   */
+  private async transition(
+    id: Types.ObjectId | string,
+    from: OrderStatus,
+    to: OrderStatus,
+    extraFilter: FilterQuery<Order> = {},
+  ): Promise<OrderDocument | null> {
+    if (!canTransition(from, to)) {
+      throw new Error(`Illegal order transition ${from} -> ${to}`);
+    }
+    return this.orderModel
+      .findOneAndUpdate(
+        { ...extraFilter, _id: id, status: from },
+        { $set: { status: to } },
+        { new: true },
+      )
+      .exec();
   }
 
   async getOrder(id: string): Promise<OrderMessage> {
@@ -349,9 +408,16 @@ export class OrdersService implements OnModuleInit {
 
   async updateOrderStatus(
     id: string,
-    statusValue: OrderStatus,
+    statusValue: string,
     shopOwnerId: string,
   ): Promise<OrderMessage> {
+    if (!isOrderStatus(statusValue)) {
+      throw new RpcException({
+        code: status.INVALID_ARGUMENT,
+        message: `Unknown order status: ${statusValue}`,
+      });
+    }
+
     const order = await this.orderModel.findById(id).exec();
     if (!order) {
       throw new RpcException({
@@ -360,20 +426,33 @@ export class OrdersService implements OnModuleInit {
       });
     }
 
-    // Validate shop owner
-    const orderShopOwnerId =
-      order.shopOwnerId?.toString?.() ?? order.shopOwnerId;
-    if (orderShopOwnerId !== shopOwnerId) {
+    if (String(order.shopOwnerId) !== shopOwnerId) {
       throw new RpcException({
         code: status.PERMISSION_DENIED,
         message: 'Only the shop owner can update order status',
       });
     }
 
-    order.status = statusValue;
-    await order.save();
+    if (!canShopOwnerTransition(order.status, statusValue)) {
+      throw new RpcException({
+        code: status.FAILED_PRECONDITION,
+        message: `Cannot change order status from ${order.status} to ${statusValue}`,
+      });
+    }
 
-    return this.toOrderMessage(order);
+    const updated = await this.transition(
+      order._id,
+      order.status,
+      statusValue,
+      { shopOwnerId },
+    );
+    if (!updated) {
+      throw new RpcException({
+        code: status.ABORTED,
+        message: 'Order status was changed concurrently, reload and retry',
+      });
+    }
+    return this.toOrderMessage(updated);
   }
 
   private toOrderItemMessage(item: OrderItem): OrderItemMessage {

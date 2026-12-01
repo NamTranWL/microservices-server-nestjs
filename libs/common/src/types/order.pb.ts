@@ -3,10 +3,16 @@ import type { Observable } from 'rxjs';
 export const ORDERS_SERVICE_NAME = 'OrdersService';
 export const ORDERS_PACKAGE = 'orders';
 
+// Hand-maintained to match proto/orders.proto. Money fields are int64 VND in
+// the proto and arrive as numbers thanks to GRPC_LOADER_OPTIONS.
+
+/** Order lifecycle. Allowed transitions live in apps/orders/src/order-state-machine.ts. */
 export enum OrderStatus {
   ORDER_STATUS_UNSPECIFIED = 'ORDER_STATUS_UNSPECIFIED',
-  NOT_PAID = 'NOT_PAID',
   PENDING = 'PENDING',
+  STOCK_RESERVED = 'STOCK_RESERVED',
+  AWAITING_PAYMENT = 'AWAITING_PAYMENT',
+  PAID = 'PAID',
   CONFIRMED = 'CONFIRMED',
   PROCESSING = 'PROCESSING',
   SHIPPED = 'SHIPPED',
@@ -16,17 +22,19 @@ export enum OrderStatus {
 
 export enum PaymentMethod {
   PAYMENT_METHOD_UNSPECIFIED = 'PAYMENT_METHOD_UNSPECIFIED',
-  CASH = 'CASH',
-  CRYPTO = 'CRYPTO',
+  VNPAY = 'VNPAY',
 }
 
 export interface OrderItem {
   productId: string;
   productName: string;
   quantity: number;
+  /** VND */
   originalPrice: number;
+  /** percent, 0-100 */
   discount: number;
-  price: number; 
+  /** VND, after discount */
+  price: number;
 }
 
 export interface ShippingAddress {
@@ -44,6 +52,7 @@ export interface Order {
   userId: string;
   shopOwnerId: string;
   items: OrderItem[];
+  /** VND */
   totalAmount: number;
   status: OrderStatus;
   shippingAddress: ShippingAddress;
@@ -61,6 +70,8 @@ export interface CreateOrderRequest {
   userId: string;
   items: CreateOrderItem[];
   paymentMethod: PaymentMethod;
+  /** Same (userId, idempotencyKey) always yields the same order. */
+  idempotencyKey: string;
 }
 
 export interface GetOrderRequest {

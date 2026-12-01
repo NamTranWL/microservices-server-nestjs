@@ -20,6 +20,8 @@
     "format:check": "prettier --check \"apps/**/*.ts\" \"libs/**/*.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "jest",
+    "test:unit": "jest --testPathIgnorePatterns '\\.int-spec\\.ts$'",
+    "test:int": "jest --testRegex '\\.int-spec\\.ts$' --runInBand",
     "test:ci": "jest --ci --coverage",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
@@ -73,6 +75,7 @@
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
+    "@testcontainers/mongodb": "^11.14.0",
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.0",
     "@types/jest": "^30.0.0",
@@ -90,6 +93,7 @@
     "prettier": "^3.4.2",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
+    "testcontainers": "^11.14.0",
     "ts-jest": "^29.2.5",
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
@@ -104,7 +108,7 @@
       "ts"
     ],
     "rootDir": ".",
-    "testRegex": ".*\\.spec\\.ts$",
+    "testRegex": ".*\\.(int-)?spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },

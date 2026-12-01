@@ -5,7 +5,7 @@ import {
   BadRequestException,
   ForbiddenException,
   UnauthorizedException,
-  GoneException,
+  ConflictException,
   InternalServerErrorException,
 } from '@nestjs/common';
 import { status as GrpcStatus } from '@grpc/grpc-js';
@@ -32,7 +32,8 @@ export abstract class BaseGatewayService {
    * - PERMISSION_DENIED (7) → 403 ForbiddenException
    * - UNAUTHENTICATED (16) → 401 UnauthorizedException
    * - ALREADY_EXISTS (6) → 409 Conflict (BadRequestException)
-   * - FAILED_PRECONDITION (9) → 410 GoneException
+   * - FAILED_PRECONDITION (9) → 409 Conflict (e.g. out of stock, invalid status change)
+   * - ABORTED (10) → 409 Conflict (concurrent update, retry)
    * - UNAVAILABLE (14) → 503 Service Unavailable
    * - Others → 500 InternalServerErrorException
    */
@@ -63,7 +64,8 @@ export abstract class BaseGatewayService {
         throw new BadRequestException(message);
 
       case GrpcStatus.FAILED_PRECONDITION:
-        throw new GoneException(message);
+      case GrpcStatus.ABORTED:
+        throw new ConflictException(message);
 
       case GrpcStatus.UNAVAILABLE:
         throw new InternalServerErrorException(message);
