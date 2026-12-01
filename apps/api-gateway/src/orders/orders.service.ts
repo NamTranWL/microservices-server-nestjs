@@ -1,4 +1,9 @@
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  OnModuleInit,
+} from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
 
@@ -19,6 +24,7 @@ import {
   UpdateOrderStatusDto,
 } from './orders.dto';
 import { BaseGatewayService, type GrpcError } from '@app/common';
+import { UserRole } from '@app/common/enums/user-role.enum';
 
 @Injectable()
 export class OrdersGatewayService
@@ -76,20 +82,22 @@ export class OrdersGatewayService
   }
 
   async getOrder(user: AuthenticatedUser, id: string): Promise<Order> {
+    let order: Order;
     try {
-      // Authorization checks (owner/admin) can be added later if needed
-      const order = await lastValueFrom(this.ordersService.GetOrder({ id }));
-
-      // Basic ownership check: non-admin can only see own orders
-      if (order.userId !== user.id && user.role !== 'admin') {
-        // Let downstream throw permission error in future; for now just return
-        // or later throw ForbiddenException from gateway.
-      }
-
-      return order;
+      order = await lastValueFrom(this.ordersService.GetOrder({ id }));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
+
+    const canView =
+      order.userId === user.id ||
+      order.shopOwnerId === user.id ||
+      user.role === UserRole.ADMIN;
+    if (!canView) {
+      throw new ForbiddenException('You are not allowed to view this order');
+    }
+
+    return order;
   }
 
   async listShopOrders(
