@@ -15,7 +15,7 @@
     "start": "nest build && nest start",
     "start:dev": "nest start --watch",
     "start:dev:api": "nest start api-gateway --watch",
-    "dev": "concurrently -n api,auth,users,email,products,orders,ratings,carts -c auto \"pnpm run start:dev:api\" \"pnpm run start:auth:dev\" \"pnpm run start:users:dev\" \"pnpm run start:email:dev\" \"pnpm run start:products:dev\" \"pnpm run start:orders:dev\" \"pnpm run start:ratings:dev\" \"pnpm run start:carts:dev\"",
+    "dev": "concurrently -n api,auth,users,email,products,orders,ratings,payment -c auto \"pnpm run start:dev:api\" \"pnpm run start:auth:dev\" \"pnpm run start:users:dev\" \"pnpm run start:email:dev\" \"pnpm run start:products:dev\" \"pnpm run start:orders:dev\" \"pnpm run start:ratings:dev\" \"pnpm run start:payment\"",
     "dev:api": "cross-env PORT=4000 nest start api-gateway --watch",
     "start:debug": "nest start --debug --watch",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
@@ -41,8 +41,7 @@
     "start:orders:dev": "nest start orders --watch",
     "start:ratings": "nest start ratings",
     "start:ratings:dev": "nest start ratings --watch",
-    "start:carts": "nest start carts",
-    "start:carts:dev": "nest start carts --watch"
+    "start:payment": "cd services/payment && ./gradlew bootRun --quiet"
   },
   "dependencies": {
     "@confluentinc/kafka-javascript": "^1.11.0",
