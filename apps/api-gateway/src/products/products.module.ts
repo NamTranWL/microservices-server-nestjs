@@ -15,9 +15,11 @@ import { CloudinaryModule } from '@app/common';
         useFactory: (config: ConfigService) => ({
           transport: Transport.GRPC,
           options: {
-            url: '0.0.0.0:50054',
+            url: config.get<string>('PRODUCTS_GRPC_URL') || '0.0.0.0:50054',
             package: 'products',
-            protoPath: 'proto/products.proto',
+            protoPath:
+              config.get<string>('PRODUCTS_PROTO_PATH') ||
+              'proto/products.proto',
           },
         }),
       },

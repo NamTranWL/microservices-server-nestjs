@@ -6,3 +6,6 @@ export * from './types/rating.pb';
 export * from './cloudinary/cloudinary.module';
 export * from './cloudinary/cloudinary.service';
 export * from './base-gateway.service';
+export * from './grpc-error.util';
+export * from './http-exception-message';
+export * from './escape-regex';

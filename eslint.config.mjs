@@ -33,18 +33,9 @@ export default tseslint.config(
   {
     rules: {
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
-      // Legacy code relies on `any` heavily; keep these visible as warnings
-      // and tighten them module by module.
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unsafe-member-access': 'warn',
-      '@typescript-eslint/no-unsafe-assignment': 'warn',
-      '@typescript-eslint/no-unsafe-call': 'warn',
-      '@typescript-eslint/no-unsafe-argument': 'warn',
-      '@typescript-eslint/no-unsafe-return': 'warn',
-      '@typescript-eslint/no-unsafe-enum-comparison': 'warn',
-      '@typescript-eslint/no-floating-promises': 'warn',
+      // Allow intentionally unused parameters such as `_host` in filters.
       '@typescript-eslint/no-unused-vars': [
-        'warn',
+        'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
     },

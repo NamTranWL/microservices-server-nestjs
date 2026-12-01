@@ -2,7 +2,6 @@ import { Controller } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
 
 import { AuthService } from './auth.service';
-import type { RegisterDto } from './dto/register.dto';
 import type { LoginDto } from './dto/login.dto';
 import { AUTH_SERVICE_NAME, type RegisterRequest } from '@app/common';
 

@@ -12,16 +12,15 @@ import { status as GrpcStatus } from '@grpc/grpc-js';
 import type { Observable } from 'rxjs';
 import { lastValueFrom } from 'rxjs';
 
-import {
-  LoginDto,
-  RegisterDto,
-  TokenResponseDto,
-  VerifyEmailDto,
-} from './auth.dto';
-import type { AuthResponse, AuthServiceGrpc } from '@app/common/types/auth.pb';
+import { LoginDto, RegisterDto, VerifyEmailDto } from './auth.dto';
+import type { AuthServiceGrpc } from '@app/common/types/auth.pb';
 import { AUTH_SERVICE_NAME, USERS_SERVICE_NAME } from '@app/common';
 import type { User, UsersServiceGrpc } from '@app/common/types/user.pb';
-import { BaseGatewayService } from '@app/common';
+import {
+  BaseGatewayService,
+  extractGrpcCode,
+  extractGrpcMessage,
+} from '@app/common';
 
 @Injectable()
 export class AuthGatewayService
@@ -64,10 +63,10 @@ export class AuthGatewayService
 
     try {
       return await lastValueFrom(this.authService.Register(body));
-    } catch (error: any) {
-      const msg = String(error?.message || '').toLowerCase();
+    } catch (error: unknown) {
+      const msg = (extractGrpcMessage(error) ?? '').toLowerCase();
       const isTransportError =
-        error?.code === GrpcStatus.UNAVAILABLE ||
+        extractGrpcCode(error) === GrpcStatus.UNAVAILABLE ||
         msg.includes('econnreset') ||
         msg.includes('connection') ||
         msg.includes('timeout');
@@ -108,47 +107,10 @@ export class AuthGatewayService
     }
   }
 
-  private extractCode(error: any): number | undefined {
-    if (!error || typeof error !== 'object') return undefined;
-    if (typeof error.code === 'number') return error.code;
-    if (typeof error.status === 'number') return error.status;
-
-    if (error.metadata && error.metadata.internalRepr instanceof Map) {
-      const s = error.metadata.internalRepr.get('grpc-status');
-      if (Array.isArray(s) && s.length) return Number(s[0]);
-    }
-
-    for (const key of Object.keys(error)) {
-      const v = error[key];
-      if (v && typeof v === 'object') {
-        const c = this.extractCode(v);
-        if (typeof c === 'number') return c;
-      }
-    }
-
-    return undefined;
-  }
-
-  private extractMessage(error: any): string {
-    if (!error || typeof error !== 'object') return 'Unknown error';
-    if (typeof error.details === 'string') return error.details;
-    if (typeof error.message === 'string') return error.message;
-
-    for (const key of Object.keys(error)) {
-      const v = error[key];
-      if (v && typeof v === 'object') {
-        const msg = this.extractMessage(v);
-        if (typeof msg === 'string') return msg;
-      }
-    }
-
-    return 'Unknown error';
-  }
-
-  // Override handleGrpcError để sử dụng extractCode và extractMessage riêng
-  protected handleGrpcError(error: any): never {
-    const code = this.extractCode(error);
-    const details = this.extractMessage(error);
+  // Auth errors may arrive wrapped, so look for the code/message at any depth
+  protected handleGrpcError(error: unknown): never {
+    const code = extractGrpcCode(error);
+    const details = extractGrpcMessage(error) ?? 'Unknown error';
     const lower = details.toLowerCase();
 
     if (code === GrpcStatus.UNAUTHENTICATED) {

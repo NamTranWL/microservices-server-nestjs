@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 import { ROLES_KEY } from './auth.decorator';
+import type { AuthenticatedRequest } from './authenticated-request';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -16,7 +17,9 @@ export class RolesGuard implements CanActivate {
     if (!roles || roles.length === 0) {
       return true;
     }
-    const request = context.switchToHttp().getRequest();
+    const request = context
+      .switchToHttp()
+      .getRequest<Partial<AuthenticatedRequest>>();
     const user = request.user;
     if (!user || !user.role) {
       return false;

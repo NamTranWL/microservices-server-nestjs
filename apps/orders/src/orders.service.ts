@@ -14,7 +14,6 @@ import type {
   Order as OrderMessage,
   OrderItem as OrderItemMessage,
   OrderStatus,
-  PaymentMethod,
   ShippingAddress as ShippingAddressMessage,
 } from '@app/common/types/order.pb';
 import type {
@@ -29,7 +28,12 @@ import type {
   GetAddressByIdRequest,
 } from '@app/common/types/user.pb';
 import { USERS_SERVICE_NAME } from '@app/common/types/user.pb';
-import { Order, OrderDocument } from './schemas/order.schema';
+import {
+  Order,
+  OrderDocument,
+  OrderItem,
+  ShippingAddress,
+} from './schemas/order.schema';
 
 @Injectable()
 export class OrdersService implements OnModuleInit {
@@ -372,9 +376,9 @@ export class OrdersService implements OnModuleInit {
     return this.toOrderMessage(order);
   }
 
-  private toOrderItemMessage(item: any): OrderItemMessage {
+  private toOrderItemMessage(item: OrderItem): OrderItemMessage {
     return {
-      productId: item.productId?.toString?.() ?? item.productId,
+      productId: String(item.productId),
       productName: item.productName,
       quantity: item.quantity,
       originalPrice: item.originalPrice ?? item.price, // Fallback for backward compatibility
@@ -383,7 +387,9 @@ export class OrdersService implements OnModuleInit {
     };
   }
 
-  private toShippingAddressMessage(address: any): ShippingAddressMessage {
+  private toShippingAddressMessage(
+    address: ShippingAddress,
+  ): ShippingAddressMessage {
     return {
       name: address.name,
       phone: address.phone,
@@ -397,20 +403,16 @@ export class OrdersService implements OnModuleInit {
 
   private toOrderMessage(order: OrderDocument): OrderMessage {
     return {
-      id: (order as any)._id?.toString?.() ?? (order as any).id,
-      userId: order.userId?.toString?.() ?? order.userId,
-      shopOwnerId: order.shopOwnerId?.toString?.() ?? order.shopOwnerId,
+      id: order._id.toString(),
+      userId: String(order.userId),
+      shopOwnerId: String(order.shopOwnerId),
       items: (order.items || []).map((i) => this.toOrderItemMessage(i)),
       totalAmount: order.totalAmount,
       status: order.status,
       shippingAddress: this.toShippingAddressMessage(order.shippingAddress),
       paymentMethod: order.paymentMethod,
-      createdAt: (order as any).createdAt
-        ? (order as any).createdAt.toISOString()
-        : '',
-      updatedAt: (order as any).updatedAt
-        ? (order as any).updatedAt.toISOString()
-        : '',
+      createdAt: order.createdAt ? order.createdAt.toISOString() : '',
+      updatedAt: order.updatedAt ? order.updatedAt.toISOString() : '',
     };
   }
 }

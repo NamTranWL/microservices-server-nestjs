@@ -7,6 +7,7 @@ import {
 import { RpcException } from '@nestjs/microservices';
 import { status as GrpcStatus } from '@grpc/grpc-js';
 import { throwError } from 'rxjs';
+import { httpExceptionMessage } from './http-exception-message';
 
 @Catch()
 export class GrpcExceptionsFilter implements ExceptionFilter {
@@ -20,13 +21,7 @@ export class GrpcExceptionsFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
-      const response = exception.getResponse();
-
-      if (typeof response === 'string') {
-        message = response;
-      } else if (typeof response === 'object' && response !== null) {
-        message = (response as any).message || exception.message;
-      }
+      message = httpExceptionMessage(exception);
 
       switch (status) {
         case 400:

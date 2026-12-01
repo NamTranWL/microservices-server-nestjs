@@ -1,11 +1,6 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 
-import {
-  LoginDto,
-  RegisterDto,
-  TokenResponseDto,
-  VerifyEmailDto,
-} from './auth.dto';
+import { LoginDto, RegisterDto, VerifyEmailDto } from './auth.dto';
 import { AuthGatewayService } from './auth.service';
 
 @Controller('auth')

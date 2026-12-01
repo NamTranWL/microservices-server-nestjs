@@ -13,14 +13,16 @@ import { lastValueFrom } from 'rxjs';
 
 import type { JwtPayload } from './dto/jwt-payload.interface';
 import type { LoginDto } from './dto/login.dto';
-import type { RegisterDto } from './dto/register.dto';
 // import type {
 //   User,
 // } from './grpc/users-client.interfaces';
 
 import type { User, UsersServiceGrpc } from '@app/common/types/user.pb';
-import { RegisterRequest } from '@app/common';
-import { UserRole } from '@app/common/enums/user-role.enum';
+import {
+  extractGrpcCode,
+  extractGrpcMessage,
+  type RegisterRequest,
+} from '@app/common';
 
 @Injectable()
 export class AuthService {
@@ -79,7 +81,7 @@ export class AuthService {
 
       const accessToken = await this.jwtService.signAsync(payload);
       return { accessToken, user };
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Preserve already-formed RpcException
       if (error instanceof RpcException) {
         throw error;
@@ -130,11 +132,10 @@ export class AuthService {
       const accessToken = await this.jwtService.signAsync(payload);
 
       return { accessToken, user } as unknown as { accessToken: string };
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If downstream users service already signals ALREADY_EXISTS, propagate as RpcException
-      const code = error?.code ?? error?.status;
-      const details =
-        error?.details ?? error?.message ?? 'Internal server error';
+      const code = extractGrpcCode(error);
+      const details = extractGrpcMessage(error) ?? 'Internal server error';
       if (code === GrpcStatus.ALREADY_EXISTS) {
         throw new RpcException({
           code: GrpcStatus.ALREADY_EXISTS,

@@ -4,7 +4,6 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { join } from 'path';
 import { RatingsController } from './ratings.controller';
 import { RatingsService } from './ratings.service';
-import { RATINGS_PACKAGE } from '@app/common/types/rating.pb';
 import { CloudinaryModule } from '@app/common';
 
 @Module({

@@ -12,6 +12,7 @@ import {
   UploadedFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Auth } from '../auth/auth.decorator';
 import { UserRole } from '@app/common/enums/user-role.enum';
 import { UsersService } from './users.service';
@@ -35,7 +36,7 @@ export class UsersShopController {
   @UseInterceptors(FileInterceptor('logo'))
   async registerShop(
     @Body() body: RegisterShopDto,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const ownerId = req.user.id;
@@ -57,7 +58,7 @@ export class UsersShopController {
 
   @Get('my-shop')
   @Auth()
-  async getMyShop(@Request() req: any) {
+  async getMyShop(@Request() req: AuthenticatedRequest) {
     const userId = req.user.id;
     return this.usersService.getShopByUserId({ userId });
   }
@@ -87,7 +88,7 @@ export class UsersShopController {
   async updateShop(
     @Param('id') id: string,
     @Body() body: UpdateShopDto,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const ownerId = req.user.id;

@@ -1,7 +1,6 @@
 // apps/email/src/main.ts
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
-import { join } from 'path';
 
 import { EmailModule } from './email.module';
 import { GrpcExceptionsFilter } from '@app/common/grpc-exceptions.filter';
@@ -24,4 +23,4 @@ async function bootstrap() {
   await app.listen();
 }
 
-bootstrap();
+void bootstrap();

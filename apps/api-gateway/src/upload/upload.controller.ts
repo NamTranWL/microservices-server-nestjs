@@ -7,8 +7,6 @@ import {
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from '@app/common';
-import { Auth } from '../auth/auth.decorator';
-import { UserRole } from '@app/common/enums/user-role.enum';
 
 @Controller('upload')
 export class UploadController {
@@ -54,7 +52,9 @@ export class UploadController {
         })),
       };
     } catch (error) {
-      throw new BadRequestException('Failed to upload images');
+      throw new BadRequestException('Failed to upload images', {
+        cause: error,
+      });
     }
   }
 }

@@ -1,11 +1,10 @@
 import { Controller } from '@nestjs/common';
-import { MessagePattern, Payload, GrpcMethod } from '@nestjs/microservices';
+import { GrpcMethod } from '@nestjs/microservices';
 import { UsersService } from './users.service';
 import type {
   CreateUserRequest,
   FindByEmailRequest,
   FindByIdRequest,
-  LoginRequest,
   Shop,
   User,
   RegisterShopRequest,
@@ -35,13 +34,6 @@ export class UsersController {
   //   // Message-based callers expect the same DTO shape; bridge to service
   //   const res = await this.usersService.createUser(data as any);
   //   return res as unknown as Promise<User>;
-  // }
-
-  // @MessagePattern({ cmd: 'users.login' })
-  // async login(@Payload() data: LoginRequest): Promise<AuthResponse> {
-  //   return this.usersService.login(
-  //     data as any,
-  //   ) as unknown as Promise<AuthResponse>;
   // }
 
   // @MessagePattern({ cmd: 'users.findById' })

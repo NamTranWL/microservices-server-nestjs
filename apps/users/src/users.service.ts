@@ -10,7 +10,7 @@ import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { FilterQuery, Model } from 'mongoose';
 import dayjs from 'dayjs';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
@@ -33,8 +33,6 @@ import type {
   GetAddressesByUserIdRequest,
   DeleteAddressRequest,
   GetAddressesByUserIdResponse,
-  ListShopsRequest,
-  ListShopsResponse,
 } from '@app/common/types/user.pb';
 import { ShopStatus } from '@app/common/types/user.pb';
 import type {
@@ -175,8 +173,7 @@ export class UsersService implements OnModuleInit {
     }
 
     Object.assign(user, updates);
-    // `updatedAt` is added by mongoose timestamps; cast to any to satisfy TS typings
-    (user as any).updatedAt = new Date();
+    // `updatedAt` is maintained by Mongoose timestamps on save.
     await user.save();
 
     return this.toUserResponse(user);
@@ -227,25 +224,6 @@ export class UsersService implements OnModuleInit {
     await user.save();
 
     return this.toUserResponse(user);
-  }
-
-  async login(data: {
-    email: string;
-    password: string;
-  }): Promise<{ access_token: string; user: any }> {
-    const user = await this.userModel.findOne({ email: data.email }).exec();
-    if (!user) {
-      throw new NotFoundException('Invalid credentials');
-    }
-
-    const bcrypt = await import('bcrypt');
-    const isValid = await bcrypt.compare(data.password, user.passwordHash);
-    if (!isValid) {
-      throw new NotFoundException('Invalid credentials');
-    }
-
-    const userCopy: any = this.toUserResponse(user);
-    return { access_token: 'fake-jwt-token', user: userCopy } as any;
   }
 
   async registerShop(data: RegisterShopRequest): Promise<ShopInterface> {
@@ -324,7 +302,7 @@ export class UsersService implements OnModuleInit {
     limit: number;
   }> {
     const skip = (page - 1) * limit;
-    const query: any = {};
+    const query: FilterQuery<Shop> = {};
 
     if (status) {
       query.status = status;
@@ -367,7 +345,7 @@ export class UsersService implements OnModuleInit {
     includePasswordHash = false,
   ): UserInterface {
     return {
-      id: user.id,
+      id: user._id.toString(),
       email: user.email,
       name: user.name,
       role: user.role,

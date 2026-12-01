@@ -9,19 +9,14 @@ import {
   Put,
 } from '@nestjs/common';
 
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Auth } from '../auth/auth.decorator';
-import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { OrdersGatewayService } from './orders.service';
 import {
   CreateOrderDto,
   ListUserOrdersQueryDto,
   UpdateOrderStatusDto,
 } from './orders.dto';
-import { UserRole } from '@app/common/enums/user-role.enum';
-
-interface RequestWithUser extends Request {
-  user: AuthenticatedUser;
-}
 
 @Controller('orders')
 export class OrdersHttpController {
@@ -29,14 +24,14 @@ export class OrdersHttpController {
 
   @Post()
   @Auth()
-  async create(@Req() req: RequestWithUser, @Body() body: CreateOrderDto) {
+  async create(@Req() req: AuthenticatedRequest, @Body() body: CreateOrderDto) {
     return this.ordersService.createOrder(req.user, body);
   }
 
   @Get('my-orders')
   @Auth()
   async listMyOrders(
-    @Req() req: RequestWithUser,
+    @Req() req: AuthenticatedRequest,
     @Query() query: ListUserOrdersQueryDto,
   ) {
     return this.ordersService.listMyOrders(req.user, query);
@@ -45,7 +40,7 @@ export class OrdersHttpController {
   @Get('shop')
   @Auth()
   async listShopOrders(
-    @Req() req: RequestWithUser,
+    @Req() req: AuthenticatedRequest,
     @Query() query: ListUserOrdersQueryDto,
   ) {
     return this.ordersService.listShopOrders(req.user.id, query);
@@ -53,14 +48,14 @@ export class OrdersHttpController {
 
   @Get(':id')
   @Auth()
-  async getOrder(@Req() req: RequestWithUser, @Param('id') id: string) {
+  async getOrder(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.ordersService.getOrder(req.user, id);
   }
 
   @Put(':id/status')
   @Auth()
   async updateStatus(
-    @Req() req: RequestWithUser,
+    @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: UpdateOrderStatusDto,
   ) {
