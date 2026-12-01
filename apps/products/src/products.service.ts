@@ -1,13 +1,9 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import { InjectModel } from '@nestjs/mongoose';
-import { type Model, isValidObjectId } from 'mongoose';
+import { type FilterQuery, type Model, isValidObjectId } from 'mongoose';
+import { escapeRegex } from '@app/common';
 import {
   CreateProductRequest,
   UpdateProductRequest,
@@ -151,26 +147,29 @@ export class ProductsService {
     const skip = (page - 1) * limit;
 
     // Build filter
-    const filter: any = {};
+    const filter: FilterQuery<Product> = {};
 
     if (query.category) {
       filter.category = query.category;
     }
 
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
-      filter.price = {};
+      const price: { $gte?: number; $lte?: number } = {};
       if (query.minPrice !== undefined) {
-        filter.price.$gte = query.minPrice;
+        price.$gte = query.minPrice;
       }
       if (query.maxPrice !== undefined) {
-        filter.price.$lte = query.maxPrice;
+        price.$lte = query.maxPrice;
       }
+      filter.price = price;
     }
 
     if (query.search) {
+      // Match user input literally, not as a regex.
+      const pattern = escapeRegex(query.search);
       filter.$or = [
-        { name: { $regex: query.search, $options: 'i' } },
-        { description: { $regex: query.search, $options: 'i' } },
+        { name: { $regex: pattern, $options: 'i' } },
+        { description: { $regex: pattern, $options: 'i' } },
       ];
     }
 
