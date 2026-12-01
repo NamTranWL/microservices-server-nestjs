@@ -4,7 +4,6 @@ import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import type { ClientGrpc } from '@nestjs/microservices';
 import type { FilterQuery, Model, Types } from 'mongoose';
-import { lastValueFrom } from 'rxjs';
 
 import type {
   CreateOrderRequest,
@@ -28,10 +27,7 @@ import { OrderStatus } from '@app/common/types/order.pb';
 import { USERS_SERVICE_NAME } from '@app/common/types/user.pb';
 import { applyDiscount } from '@app/common/money';
 import { isDuplicateKeyError } from '@app/common/mongo-errors';
-import {
-  extractGrpcCode,
-  extractGrpcMessage,
-} from '@app/common/grpc-error.util';
+import { callGrpc } from '@app/common/grpc-call';
 import {
   canShopOwnerTransition,
   canTransition,
@@ -47,6 +43,10 @@ import {
   OrderItem,
   ShippingAddress,
 } from './schemas/order.schema';
+import { OrderSagaService } from './saga/order-saga.service';
+
+/** A PENDING order younger than this may still be handled by its request. */
+const IN_FLIGHT_MS = 10_000;
 
 @Injectable()
 export class OrdersService implements OnModuleInit {
@@ -61,6 +61,7 @@ export class OrdersService implements OnModuleInit {
     private readonly productsClient: ClientGrpc,
     @Inject('USERS_PACKAGE')
     private readonly usersClient: ClientGrpc,
+    private readonly saga: OrderSagaService,
   ) {}
 
   onModuleInit() {
@@ -93,15 +94,13 @@ export class OrdersService implements OnModuleInit {
       idempotencyKey,
     );
     if (existing) {
-      return this.replay(existing, requestHash);
+      return this.replay(existing, requestHash, data.clientIp);
     }
 
     // Get user profile to check defaultAddressId
     let user: User;
     try {
-      user = await lastValueFrom(
-        this.usersService.GetProfile({ id: data.userId }),
-      );
+      user = await callGrpc(this.usersService.GetProfile({ id: data.userId }));
     } catch (err) {
       this.logger.error('Failed to fetch user profile', String(err));
       throw new RpcException({
@@ -121,7 +120,7 @@ export class OrdersService implements OnModuleInit {
     // Get default address
     let address: Address;
     try {
-      address = await lastValueFrom(
+      address = await callGrpc(
         this.usersService.GetAddressById({
           id: user.defaultAddressId,
           userId: data.userId,
@@ -151,7 +150,7 @@ export class OrdersService implements OnModuleInit {
       data.items.map(async (item) => {
         let product: Product;
         try {
-          product = await lastValueFrom(
+          product = await callGrpc(
             this.productsService.GetProduct({ id: item.productId }),
           );
         } catch (err) {
@@ -236,62 +235,14 @@ export class OrdersService implements OnModuleInit {
           idempotencyKey,
         );
         if (winner) {
-          return this.replay(winner, requestHash);
+          return this.replay(winner, requestHash, data.clientIp);
         }
       }
       throw err;
     }
 
-    const orderId = created._id.toString();
-    try {
-      await lastValueFrom(
-        this.productsService.ReserveStock({
-          orderId,
-          items: productResults.map(({ item }) => ({
-            productId: item.productId,
-            quantity: item.quantity,
-          })),
-        }),
-      );
-    } catch (err) {
-      // On a timeout we cannot tell whether products reserved the stock, so
-      // always release: it is idempotent and blocks a late ReserveStock.
-      await this.releaseStockQuietly(orderId);
-      // Keep the order as CANCELLED (not deleted) so a retry with the same
-      // key sees the same outcome instead of placing a new order.
-      await this.transition(
-        created._id,
-        OrderStatus.PENDING,
-        OrderStatus.CANCELLED,
-      );
-      const outOfStock =
-        extractGrpcCode(err) === status.FAILED_PRECONDITION ||
-        extractGrpcCode(err) === status.NOT_FOUND;
-      throw new RpcException({
-        code: outOfStock ? status.FAILED_PRECONDITION : status.ABORTED,
-        message: `Failed to reserve stock: ${extractGrpcMessage(err) ?? 'Unknown error'}`,
-      });
-    }
-
-    const reserved = await this.transition(
-      created._id,
-      OrderStatus.PENDING,
-      OrderStatus.STOCK_RESERVED,
-    );
-    return this.toOrderMessage(reserved ?? created);
-  }
-
-  private async releaseStockQuietly(orderId: string): Promise<void> {
-    try {
-      await lastValueFrom(this.productsService.ReleaseStock({ orderId }));
-    } catch (err) {
-      // TODO(phase 4): the order sweeper must retry releases for CANCELLED
-      // orders; until then this leaves stock held and only logs.
-      this.logger.error(
-        `Failed to release stock for order ${orderId}`,
-        String(err),
-      );
-    }
+    const order = await this.saga.advance(created, data.clientIp);
+    return this.toOrderMessage(order);
   }
 
   private findByIdempotencyKey(
@@ -301,13 +252,31 @@ export class OrdersService implements OnModuleInit {
     return this.orderModel.findOne({ userId, idempotencyKey }).exec();
   }
 
-  private replay(order: OrderDocument, requestHash: string): OrderMessage {
+  /**
+   * A retry with the same key returns the same order, and finishes the saga
+   * steps an earlier attempt left undone (e.g. the payment service was down).
+   * A PENDING order is only resumed once it is clearly not in flight.
+   */
+  private async replay(
+    order: OrderDocument,
+    requestHash: string,
+    clientIp: string | undefined,
+  ): Promise<OrderMessage> {
     if (order.requestHash !== requestHash) {
       throw new RpcException({
         code: status.INVALID_ARGUMENT,
         message:
           'Idempotency-Key was already used with a different request body',
       });
+    }
+    const inFlight =
+      order.status === OrderStatus.PENDING &&
+      Date.now() - (order.updatedAt?.getTime() ?? 0) < IN_FLIGHT_MS;
+    const resumable =
+      order.status === OrderStatus.PENDING ||
+      order.status === OrderStatus.STOCK_RESERVED;
+    if (resumable && !inFlight) {
+      return this.toOrderMessage(await this.saga.advance(order, clientIp));
     }
     return this.toOrderMessage(order);
   }
@@ -481,6 +450,11 @@ export class OrdersService implements OnModuleInit {
       paymentMethod: order.paymentMethod,
       createdAt: order.createdAt ? order.createdAt.toISOString() : '',
       updatedAt: order.updatedAt ? order.updatedAt.toISOString() : '',
+      paymentUrl:
+        order.status === OrderStatus.AWAITING_PAYMENT
+          ? (order.paymentUrl ?? '')
+          : '',
+      paymentExpiresAt: order.paymentExpiresAt?.getTime() ?? 0,
     };
   }
 }

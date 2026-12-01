@@ -1,6 +1,7 @@
 /**
  * Integration tests for OrdersService against a real MongoDB replica set
- * (Testcontainers). Users and Products gRPC clients are faked in-process.
+ * (Testcontainers). Users, Products and Payment gRPC clients are faked
+ * in-process.
  *
  * Requires Docker.
  */
@@ -14,7 +15,6 @@ import {
   type StartedMongoDBContainer,
 } from '@testcontainers/mongodb';
 import { Types, type Model } from 'mongoose';
-import { Observable, throwError, timer, map } from 'rxjs';
 
 import {
   OrderStatus,
@@ -22,87 +22,26 @@ import {
   type CreateOrderRequest,
   type Order as OrderMessage,
 } from '@app/common/types/order.pb';
-import { AddressType } from '@app/common/types/user.pb';
 import { OrdersService } from './orders.service';
 import { Order, OrderSchema, type OrderDocument } from './schemas/order.schema';
+import {
+  ProcessedEvent,
+  ProcessedEventSchema,
+} from './schemas/processed-event.schema';
+import { OrderSagaService } from './saga/order-saga.service';
+import {
+  FakePayments,
+  FakeProducts,
+  PRODUCT_A,
+  PRODUCT_B,
+  SHOP_OWNER_ID,
+  fakeUsers,
+} from '../test/fakes';
 
 jest.setTimeout(120_000);
 
 const USER_ID = new Types.ObjectId().toString();
 const OTHER_USER_ID = new Types.ObjectId().toString();
-const SHOP_OWNER_ID = new Types.ObjectId().toString();
-const ADDRESS_ID = new Types.ObjectId().toString();
-const PRODUCT_A = new Types.ObjectId().toString();
-const PRODUCT_B = new Types.ObjectId().toString();
-
-/** Adds latency so concurrent requests overlap inside createOrder. */
-const slow = <T>(value: T, ms = 25): Observable<T> =>
-  timer(ms).pipe(map(() => value));
-
-type ReserveRequest = {
-  orderId: string;
-  items: { productId: string; quantity: number }[];
-};
-
-class FakeProducts {
-  reserveCalls: ReserveRequest[] = [];
-  releaseCalls: string[] = [];
-  /** How the next ReserveStock calls fail, if at all. */
-  reserveFailure: 'out_of_stock' | 'timeout' | null = null;
-
-  readonly products: Record<string, { price: number; discount: number }> = {
-    [PRODUCT_A]: { price: 150_000, discount: 15 },
-    [PRODUCT_B]: { price: 99_995, discount: 10 },
-  };
-
-  GetProduct = ({ id }: { id: string }) =>
-    slow({
-      id,
-      name: `Product ${id.slice(-4)}`,
-      price: this.products[id].price,
-      discount: this.products[id].discount,
-      stock: 1_000,
-      shopOwnerId: SHOP_OWNER_ID,
-    });
-
-  ReserveStock = (req: ReserveRequest) => {
-    if (this.reserveFailure === 'out_of_stock') {
-      return throwError(() => ({
-        code: GrpcStatus.FAILED_PRECONDITION,
-        details: 'Insufficient stock for product x',
-      }));
-    }
-    if (this.reserveFailure === 'timeout') {
-      return throwError(() => ({
-        code: GrpcStatus.DEADLINE_EXCEEDED,
-        details: 'Deadline exceeded',
-      }));
-    }
-    this.reserveCalls.push(req);
-    return slow({ orderId: req.orderId, status: 'RESERVED', items: req.items });
-  };
-
-  ReleaseStock = ({ orderId }: { orderId: string }) => {
-    this.releaseCalls.push(orderId);
-    return slow({ orderId, status: 'RELEASED', items: [] });
-  };
-}
-
-const fakeUsers = {
-  GetProfile: ({ id }: { id: string }) =>
-    slow({ id, defaultAddressId: ADDRESS_ID }),
-  GetAddressById: () =>
-    slow({
-      id: ADDRESS_ID,
-      name: 'Nguyen Van A',
-      phone: '0900000000',
-      city: 'Ha Noi',
-      district: 'Hai Ba Trung',
-      ward: 'Bach Khoa',
-      street: '1 Dai Co Viet',
-      type: AddressType.HOME,
-    }),
-};
 
 function grpcCode(error: unknown): number | undefined {
   if (error instanceof RpcException) {
@@ -117,6 +56,7 @@ describe('OrdersService (MongoDB integration)', () => {
   let service: OrdersService;
   let orderModel: Model<OrderDocument>;
   let products: FakeProducts;
+  let payments: FakePayments;
 
   const request = (
     overrides: Partial<CreateOrderRequest> = {},
@@ -125,22 +65,32 @@ describe('OrdersService (MongoDB integration)', () => {
     items: [{ productId: PRODUCT_A, quantity: 2 }],
     paymentMethod: PaymentMethod.VNPAY,
     idempotencyKey: 'key-1',
+    clientIp: '203.0.113.9',
     ...overrides,
   });
 
   beforeAll(async () => {
     mongo = await new MongoDBContainer('mongo:7.0').start();
     products = new FakeProducts();
+    payments = new FakePayments();
 
     const moduleRef = await Test.createTestingModule({
       imports: [
         MongooseModule.forRoot(
           `${mongo.getConnectionString()}/orders_test?directConnection=true`,
         ),
-        MongooseModule.forFeature([{ name: Order.name, schema: OrderSchema }]),
+        MongooseModule.forFeature([
+          { name: Order.name, schema: OrderSchema },
+          { name: ProcessedEvent.name, schema: ProcessedEventSchema },
+        ]),
       ],
       providers: [
         OrdersService,
+        OrderSagaService,
+        {
+          provide: 'PAYMENTS_PACKAGE',
+          useValue: { getService: () => payments },
+        },
         {
           provide: 'PRODUCTS_PACKAGE',
           useValue: { getService: () => products },
@@ -163,9 +113,8 @@ describe('OrdersService (MongoDB integration)', () => {
 
   beforeEach(async () => {
     await orderModel.deleteMany({});
-    products.reserveCalls = [];
-    products.releaseCalls = [];
-    products.reserveFailure = null;
+    products.reset();
+    payments.reset();
   });
 
   describe('idempotency', () => {
@@ -247,7 +196,7 @@ describe('OrdersService (MongoDB integration)', () => {
   });
 
   describe('money and status', () => {
-    it('stores integer VND amounts and ends in STOCK_RESERVED', async () => {
+    it('stores integer VND amounts and ends awaiting payment', async () => {
       const order: OrderMessage = await service.createOrder(
         request({
           items: [
@@ -259,7 +208,18 @@ describe('OrdersService (MongoDB integration)', () => {
 
       expect(order.items.map((i) => i.price)).toEqual([127_500, 89_996]);
       expect(order.totalAmount).toBe(2 * 127_500 + 89_996);
-      expect(order.status).toBe(OrderStatus.STOCK_RESERVED);
+      expect(order.status).toBe(OrderStatus.AWAITING_PAYMENT);
+      expect(order.paymentUrl).toBe(
+        `https://pay.example.test/checkout?ref=${order.id}`,
+      );
+      expect(order.paymentExpiresAt).toBeGreaterThan(Date.now());
+      expect(payments.createCalls).toEqual([
+        {
+          orderId: order.id,
+          amount: order.totalAmount,
+          clientIp: '203.0.113.9',
+        },
+      ]);
     });
 
     it('cancels and releases when stock is insufficient', async () => {
@@ -273,6 +233,7 @@ describe('OrdersService (MongoDB integration)', () => {
       const stored = await orderModel.findOne().lean();
       expect(stored?.status).toBe(OrderStatus.CANCELLED);
       expect(products.releaseCalls).toEqual([String(stored?._id)]);
+      expect(stored?.stockSettledAt).toBeInstanceOf(Date);
 
       // Retrying the same key returns the cancelled order, not a new one.
       products.reserveFailure = null;
@@ -293,6 +254,50 @@ describe('OrdersService (MongoDB integration)', () => {
       const stored = await orderModel.findOne().lean();
       expect(stored?.status).toBe(OrderStatus.CANCELLED);
       expect(products.releaseCalls).toEqual([String(stored?._id)]);
+    });
+  });
+
+  describe('payment step', () => {
+    it('cancels and releases the stock when the payment is refused', async () => {
+      payments.createFailure = 'refused';
+
+      const failed = service.createOrder(request());
+      expect(grpcCode(await failed.catch((e: unknown) => e))).toBe(
+        GrpcStatus.FAILED_PRECONDITION,
+      );
+
+      const stored = await orderModel.findOne().lean();
+      expect(stored?.status).toBe(OrderStatus.CANCELLED);
+      expect(products.releaseCalls).toEqual([String(stored?._id)]);
+    });
+
+    it('keeps the stock when the payment service is down, and a retry finishes the order', async () => {
+      payments.createFailure = 'unavailable';
+
+      const failed = service.createOrder(request());
+      expect(grpcCode(await failed.catch((e: unknown) => e))).toBe(
+        GrpcStatus.UNAVAILABLE,
+      );
+      expect((await orderModel.findOne().lean())?.status).toBe(
+        OrderStatus.STOCK_RESERVED,
+      );
+      expect(products.releaseCalls).toEqual([]);
+
+      payments.createFailure = null;
+      const retry = await service.createOrder(request());
+
+      expect(retry.status).toBe(OrderStatus.AWAITING_PAYMENT);
+      expect(retry.paymentUrl).not.toBe('');
+      expect(products.reserveCalls).toHaveLength(1);
+      expect(await orderModel.countDocuments()).toBe(1);
+    });
+
+    it('a replayed order awaiting payment returns the same payment link', async () => {
+      const first = await service.createOrder(request());
+      const again = await service.createOrder(request());
+
+      expect(again.paymentUrl).toBe(first.paymentUrl);
+      expect(payments.createCalls).toHaveLength(1);
     });
   });
 

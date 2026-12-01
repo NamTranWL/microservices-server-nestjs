@@ -2,6 +2,36 @@
 
 Breaking changes to the HTTP API (`/api/*` on the gateway), newest first.
 
+## Payment saga, phase 4: paying for an order
+
+### `POST /orders` now returns a payment link
+
+A created order is returned as `AWAITING_PAYMENT` with two new fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `paymentUrl` | string | Redirect the buyer here to pay (VNPay, or the local mock checkout). Empty unless the order is `AWAITING_PAYMENT`. |
+| `paymentExpiresAt` | number | Epoch milliseconds; the link stops working after this (15 minutes). `0` if there is no payment. |
+
+Checkout flow:
+
+1. `POST /orders` with an `Idempotency-Key` → `window.location = order.paymentUrl`.
+2. After paying, the browser comes back to `/payment/result?orderId=…&result=success|failed|invalid`.
+   **Do not trust `result`**: it only says what the browser saw.
+3. Poll `GET /orders/:id` (e.g. every 2 s) until `status` is `PAID` or
+   `CANCELLED`. The order is updated by the server-to-server notification
+   from VNPay, which can arrive a few seconds after the redirect.
+
+| Case | Response |
+|---|---|
+| Out of stock | `409`, order kept as `CANCELLED` |
+| Payment refused | `409`, order `CANCELLED`, stock released |
+| Payment service temporarily down | `503` — retry `POST /orders` with the **same** `Idempotency-Key`; it continues the same order and returns its `paymentUrl` |
+| Buyer cancels or the link expires | order becomes `CANCELLED`, stock released |
+
+The order's `paymentUrl` is also returned by `GET /orders/:id` while it is
+awaiting payment, so a refreshed page can send the buyer back to pay.
+
 ## Payment saga, phase 1 (branch `feat/payment-saga`)
 
 ### `POST /orders` needs an `Idempotency-Key` header
@@ -48,8 +78,7 @@ PENDING | STOCK_RESERVED | AWAITING_PAYMENT → CANCELLED
 
 - Removed: `NOT_PAID` (now `AWAITING_PAYMENT`).
 - Added: `STOCK_RESERVED`, `AWAITING_PAYMENT`, `PAID`.
-- A newly created order is returned as `STOCK_RESERVED`. Payment arrives in a
-  later phase; until then orders stay there.
+- A newly created order is returned as `AWAITING_PAYMENT` (see phase 4).
 - If stock cannot be reserved, `POST /orders` returns `409` and the order is
   kept as `CANCELLED`.
 

@@ -59,6 +59,10 @@ export interface Order {
   paymentMethod: PaymentMethod;
   createdAt: string;
   updatedAt: string;
+  /** Where to send the buyer to pay; empty until the order awaits payment. */
+  paymentUrl: string;
+  /** Epoch milliseconds; 0 if there is no payment yet. */
+  paymentExpiresAt: number;
 }
 
 export interface CreateOrderItem {
@@ -72,6 +76,8 @@ export interface CreateOrderRequest {
   paymentMethod: PaymentMethod;
   /** Same (userId, idempotencyKey) always yields the same order. */
   idempotencyKey: string;
+  /** The buyer's IP address, required by the payment gateway. */
+  clientIp?: string;
 }
 
 export interface GetOrderRequest {

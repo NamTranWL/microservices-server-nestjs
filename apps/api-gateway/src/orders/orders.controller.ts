@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  Ip,
   Param,
   Post,
   Query,
@@ -27,6 +28,8 @@ export class OrdersHttpController {
   /**
    * Requires an `Idempotency-Key` header (e.g. a UUID generated per checkout).
    * Retrying with the same key returns the same order instead of a new one.
+   * The response carries `paymentUrl`: redirect the buyer there, then poll
+   * GET /orders/:id until the status is PAID or CANCELLED.
    */
   @Post()
   @Auth()
@@ -34,11 +37,13 @@ export class OrdersHttpController {
     @Req() req: AuthenticatedRequest,
     @Headers(IDEMPOTENCY_KEY_HEADER) idempotencyKey: string | undefined,
     @Body() body: CreateOrderDto,
+    @Ip() clientIp: string,
   ) {
     return this.ordersService.createOrder(
       req.user,
       body,
       parseIdempotencyKey(idempotencyKey),
+      clientIp,
     );
   }
 

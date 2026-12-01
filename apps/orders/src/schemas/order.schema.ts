@@ -7,6 +7,11 @@ import { AddressType } from '@app/common/types/user.pb';
 
 export type OrderDocument = HydratedDocument<Order>;
 
+export enum StockSettlement {
+  COMMIT = 'COMMIT',
+  RELEASE = 'RELEASE',
+}
+
 @Schema({ timestamps: true })
 export class OrderItem {
   @Prop({ required: true, type: MongooseSchema.Types.ObjectId, ref: 'Product' })
@@ -128,6 +133,29 @@ export class Order {
   @Prop({ required: true })
   requestHash: string;
 
+  /** Payment page for the buyer, set when the order starts awaiting payment. */
+  @Prop({ type: String })
+  paymentUrl?: string;
+
+  @Prop({ type: Date })
+  paymentExpiresAt?: Date;
+
+  /**
+   * What must happen to the reserved stock now that the saga decided:
+   * COMMIT once paid, RELEASE once cancelled. Set in the same update as the
+   * status change; `stockSettledAt` is set once products confirmed it, and
+   * the sweeper retries until then.
+   */
+  @Prop({ type: String, enum: Object.values(StockSettlement) })
+  stockSettlement?: StockSettlement;
+
+  @Prop({ type: Date })
+  stockSettledAt?: Date;
+
+  /** The buyer was charged for an order that is cancelled: refund manually. */
+  @Prop({ type: Boolean, default: false })
+  refundRequired: boolean;
+
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -139,6 +167,12 @@ export const OrderSchema = SchemaFactory.createForClass(Order);
 
 OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ shopOwnerId: 1, createdAt: -1 });
+// Sweeper: orders stuck in a saga step, and stock still to commit/release.
+OrderSchema.index({ status: 1, updatedAt: 1 });
+OrderSchema.index(
+  { stockSettledAt: 1, updatedAt: 1 },
+  { partialFilterExpression: { stockSettlement: { $exists: true } } },
+);
 // One order per (user, Idempotency-Key). Concurrent duplicates fail with E11000.
 OrderSchema.index(
   { userId: 1, idempotencyKey: 1 },

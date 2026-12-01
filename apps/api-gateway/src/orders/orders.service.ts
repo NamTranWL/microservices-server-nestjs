@@ -49,6 +49,7 @@ export class OrdersGatewayService
     user: AuthenticatedUser,
     body: CreateOrderDto,
     idempotencyKey: string,
+    clientIp: string,
   ): Promise<Order> {
     try {
       const req: CreateOrderRequest = {
@@ -59,6 +60,7 @@ export class OrdersGatewayService
         })),
         paymentMethod: body.paymentMethod,
         idempotencyKey,
+        clientIp: normalizeIp(clientIp),
       };
 
       return await lastValueFrom(this.ordersService.CreateOrder(req));
@@ -134,4 +136,9 @@ export class OrdersGatewayService
       this.handleGrpcError(error as GrpcError);
     }
   }
+}
+
+/** Express reports IPv4 clients as IPv4-mapped IPv6 (::ffff:1.2.3.4). */
+function normalizeIp(ip: string): string {
+  return ip.startsWith('::ffff:') ? ip.slice('::ffff:'.length) : ip;
 }

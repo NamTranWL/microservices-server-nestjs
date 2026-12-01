@@ -8,10 +8,10 @@ allowBuilds:
   cpu-features: false # optional native speedup for ssh2 (testcontainers)
   ssh2: false # optional native crypto; pure JS fallback is used
   '@parcel/watcher': false # optional native file watcher; prebuilt binaries are used
+  '@confluentinc/kafka-javascript': true # librdkafka binding (prebuilt binary)
 minimumReleaseAgeExclude:
   - nodemailer@10.6.2
 
 # Patched transitive versions (security advisories).
 overrides:
-  'glob@>=13.0.0 <13.0.7': ^13.0.7
-  'glob@13>minimatch': ^11.0.1
+  'glob@>=13.0.0 <14.0.6': ^14.0.6

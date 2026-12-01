@@ -32,6 +32,9 @@ message Order {
   string paymentMethod = 8;
   string createdAt = 9;
   string updatedAt = 10;
+  // Set once the order awaits payment: where to send the buyer, and until when.
+  string paymentUrl = 11;
+  int64 paymentExpiresAt = 12; // epoch milliseconds, 0 if none
 }
 
 message CreateOrderItem {
@@ -45,6 +48,8 @@ message CreateOrderRequest {
   string paymentMethod = 3;
   // Client-supplied key; the same (userId, idempotencyKey) always yields one order.
   string idempotencyKey = 4;
+  // The buyer's IP address, required by the payment gateway.
+  string clientIp = 5;
 }
 
 message GetOrderRequest {
