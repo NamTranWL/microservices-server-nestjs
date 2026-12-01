@@ -99,9 +99,7 @@ export class AuthGatewayService
 
   private async safeFindByEmail(email: string): Promise<User | null> {
     try {
-      return await lastValueFrom(
-        this.usersService.FindByEmail({ email }) as unknown as Observable<User>,
-      );
+      return await lastValueFrom(this.usersService.FindByEmail({ email }));
     } catch {
       return null;
     }

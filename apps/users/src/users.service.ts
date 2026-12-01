@@ -35,10 +35,7 @@ import type {
   GetAddressesByUserIdResponse,
 } from '@app/common/types/user.pb';
 import { ShopStatus } from '@app/common/types/user.pb';
-import type {
-  EmailServiceClient,
-  SendActivationEmailRequest,
-} from './grpc/interfaces/email';
+import type { EmailServiceClient } from './grpc/interfaces/email';
 import { Shop, ShopDocument } from './schemas/shop.schema';
 import { Address, AddressDocument } from './schemas/address.shema';
 
@@ -110,7 +107,7 @@ export class UsersService implements OnModuleInit {
           name: created.name,
           activationCode: codeID,
           activationLink,
-        } as SendActivationEmailRequest),
+        }),
       );
     } catch (err: unknown) {
       this.logger.error('Failed to send activation email', String(err));

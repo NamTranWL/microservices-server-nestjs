@@ -13,10 +13,7 @@ import type {
   ProductRatingSummary,
   Rating as RatingMessage,
 } from '@app/common/types/rating.pb';
-import type {
-  ProductsServiceClient,
-  UpdateProductRatingRequest,
-} from '@app/common/types/product.pb';
+import type { ProductsServiceClient } from '@app/common/types/product.pb';
 import { PRODUCTS_SERVICE_NAME } from '@app/common/types/product.pb';
 import { Rating, RatingDocument } from './schemas/rating.schema';
 
@@ -47,7 +44,7 @@ export class RatingsService implements OnModuleInit {
         this.productsService.UpdateProductRating({
           productId,
           rating,
-        } as UpdateProductRatingRequest),
+        }),
       );
       this.logger.log(`Updated product ${productId} rating to ${rating}`);
     } catch (error) {
