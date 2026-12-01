@@ -85,8 +85,8 @@ export class ProductsController {
   ) {
     return this.ProductsService.listProducts({
       category,
-      minPrice: minPrice ? Number(minPrice) : undefined,
-      maxPrice: maxPrice ? Number(maxPrice) : undefined,
+      minPrice: minPrice ? Math.floor(Number(minPrice)) : undefined,
+      maxPrice: maxPrice ? Math.ceil(Number(maxPrice)) : undefined,
       search,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,

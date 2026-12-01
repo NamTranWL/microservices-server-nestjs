@@ -20,8 +20,9 @@ export class CreateProductDto {
   @IsNotEmpty()
   description: string;
 
+  /** VND, whole number */
   @Type(() => Number)
-  @IsNumber()
+  @IsInt()
   @Min(0)
   price: number;
 
@@ -52,8 +53,9 @@ export class UpdateProductDto {
   @IsOptional()
   description?: string;
 
+  /** VND, whole number */
   @Type(() => Number)
-  @IsNumber()
+  @IsInt()
   @IsOptional()
   @Min(0)
   price?: number;

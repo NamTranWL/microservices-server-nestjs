@@ -6,9 +6,9 @@ message OrderItem {
   string productId = 1;
   string productName = 2;
   int32 quantity = 3;
-  double originalPrice = 4;
-  double discount = 5;
-  double price = 6; 
+  int64 originalPrice = 4; // VND
+  double discount = 5;      // percent, 0-100
+  int64 price = 6;          // VND, after discount
 }
 
 message ShippingAddress {
@@ -26,7 +26,7 @@ message Order {
   string userId = 2;
   string shopOwnerId = 3;
   repeated OrderItem items = 4;
-  double totalAmount = 5;
+  int64 totalAmount = 5; // VND
   string status = 6;
   ShippingAddress shippingAddress = 7;
   string paymentMethod = 8;
@@ -43,6 +43,8 @@ message CreateOrderRequest {
   string userId = 1;
   repeated CreateOrderItem items = 2;
   string paymentMethod = 3;
+  // Client-supplied key; the same (userId, idempotencyKey) always yields one order.
+  string idempotencyKey = 4;
 }
 
 message GetOrderRequest {
@@ -81,5 +83,3 @@ service OrdersService {
   rpc ListShopOrders (ListShopOrdersRequest) returns (ListUserOrdersResponse);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
 }
-
-

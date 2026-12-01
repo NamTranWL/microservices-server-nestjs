@@ -12,8 +12,15 @@ export class Product {
   @Prop({ required: true })
   description: string;
 
-  @Prop({ required: true, min: 0 })
-  price: number;
+  @Prop({
+    required: true,
+    min: 0,
+    validate: {
+      validator: Number.isSafeInteger,
+      message: '{PATH} must be an integer amount of VND',
+    },
+  })
+  price: number; // VND
 
   @Prop({ required: true, trim: true, index: true })
   category: string;

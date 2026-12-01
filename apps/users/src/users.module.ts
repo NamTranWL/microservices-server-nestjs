@@ -8,6 +8,7 @@ import { UsersService } from './users.service';
 import { User, UserSchema } from './schemas/user.schema';
 import { Shop, ShopSchema } from './schemas/shop.schema';
 import { Address, AddressSchema } from './schemas/address.shema';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { Address, AddressSchema } from './schemas/address.shema';
             options: {
               url: config.get<string>('EMAIL_GRPC_URL') || '0.0.0.0:50053',
               package: 'email',
+              loader: GRPC_LOADER_OPTIONS,
               protoPath:
                 config.get<string>('EMAIL_PROTO_PATH') || 'proto/email.proto',
             },

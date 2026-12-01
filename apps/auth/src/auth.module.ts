@@ -5,6 +5,7 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 
 import { AuthGrpcController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { AuthService } from './auth.service';
             options: {
               url: config.get<string>('USERS_GRPC_URL'),
               package: 'users',
+              loader: GRPC_LOADER_OPTIONS,
               protoPath: config.get<string>('USERS_PROTO_PATH'),
             },
           };

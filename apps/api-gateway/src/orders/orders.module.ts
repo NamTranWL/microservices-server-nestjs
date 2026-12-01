@@ -5,6 +5,7 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 
 import { OrdersHttpController } from './orders.controller';
 import { OrdersGatewayService } from './orders.service';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { OrdersGatewayService } from './orders.service';
         transport: Transport.GRPC,
         options: {
           package: 'orders',
+          loader: GRPC_LOADER_OPTIONS,
           protoPath: join(
             process.cwd(),
             process.env.ORDERS_PROTO_PATH || 'proto/orders.proto',

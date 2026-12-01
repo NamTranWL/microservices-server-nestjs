@@ -7,6 +7,7 @@ import { join } from 'path';
 import { RatingsController } from './ratings.controller';
 import { RatingsService } from './ratings.service';
 import { Rating, RatingSchema } from './schemas/rating.schema';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { Rating, RatingSchema } from './schemas/rating.schema';
           options: {
             url: config.get<string>('PRODUCTS_GRPC_URL') || '0.0.0.0:50054',
             package: 'products',
+            loader: GRPC_LOADER_OPTIONS,
             protoPath:
               config.get<string>('PRODUCTS_PROTO_PATH') ||
               join(process.cwd(), 'proto', 'products.proto'),

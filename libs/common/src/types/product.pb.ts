@@ -7,6 +7,7 @@ export interface Product {
   id: string;
   name: string;
   description: string;
+  /** VND */
   price: number;
   category: string;
   stock: number;
@@ -22,6 +23,7 @@ export interface Product {
 export interface CreateProductRequest {
   name: string;
   description: string;
+  /** VND */
   price: number;
   category: string;
   stock: number;
@@ -35,6 +37,7 @@ export interface UpdateProductRequest {
   id: string;
   name?: string;
   description?: string;
+  /** VND */
   price?: number;
   category?: string;
   stock?: number;
