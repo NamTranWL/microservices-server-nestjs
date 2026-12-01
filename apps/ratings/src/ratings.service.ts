@@ -57,7 +57,6 @@ export class RatingsService implements OnModuleInit {
         `Failed to update product ${productId} rating:`,
         error,
       );
-      // Don't throw error, just log it - rating update failure shouldn't break rating creation
     }
   }
 
@@ -92,7 +91,6 @@ export class RatingsService implements OnModuleInit {
       )
       .exec();
 
-    // Calculate and update product rating after rating is created/updated
     const summary = await this.getProductSummary(data.productId);
     await this.updateProductRating(data.productId, summary.averageStars);
 
