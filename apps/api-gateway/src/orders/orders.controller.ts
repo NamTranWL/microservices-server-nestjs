@@ -1,36 +1,56 @@
-import { Body, Controller, Get, Param, Post, Query, Req, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Ip,
+  Param,
+  Post,
+  Query,
+  Req,
+  Put,
+} from '@nestjs/common';
 
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Auth } from '../auth/auth.decorator';
-import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { OrdersGatewayService } from './orders.service';
+import { IDEMPOTENCY_KEY_HEADER, parseIdempotencyKey } from './idempotency-key';
 import {
   CreateOrderDto,
   ListUserOrdersQueryDto,
   UpdateOrderStatusDto,
 } from './orders.dto';
-import { UserRole } from '@app/common/enums/user-role.enum';
-
-interface RequestWithUser extends Request {
-  user: AuthenticatedUser;
-}
 
 @Controller('orders')
 export class OrdersHttpController {
   constructor(private readonly ordersService: OrdersGatewayService) {}
 
+  /**
+   * Requires an `Idempotency-Key` header (e.g. a UUID generated per checkout).
+   * Retrying with the same key returns the same order instead of a new one.
+   * The response carries `paymentUrl`: redirect the buyer there, then poll
+   * GET /orders/:id until the status is PAID or CANCELLED.
+   */
   @Post()
   @Auth()
   async create(
-    @Req() req: RequestWithUser,
+    @Req() req: AuthenticatedRequest,
+    @Headers(IDEMPOTENCY_KEY_HEADER) idempotencyKey: string | undefined,
     @Body() body: CreateOrderDto,
+    @Ip() clientIp: string,
   ) {
-    return this.ordersService.createOrder(req.user, body);
+    return this.ordersService.createOrder(
+      req.user,
+      body,
+      parseIdempotencyKey(idempotencyKey),
+      clientIp,
+    );
   }
 
   @Get('my-orders')
   @Auth()
   async listMyOrders(
-    @Req() req: RequestWithUser,
+    @Req() req: AuthenticatedRequest,
     @Query() query: ListUserOrdersQueryDto,
   ) {
     return this.ordersService.listMyOrders(req.user, query);
@@ -39,7 +59,7 @@ export class OrdersHttpController {
   @Get('shop')
   @Auth()
   async listShopOrders(
-    @Req() req: RequestWithUser,
+    @Req() req: AuthenticatedRequest,
     @Query() query: ListUserOrdersQueryDto,
   ) {
     return this.ordersService.listShopOrders(req.user.id, query);
@@ -47,22 +67,17 @@ export class OrdersHttpController {
 
   @Get(':id')
   @Auth()
-  async getOrder(
-    @Req() req: RequestWithUser,
-    @Param('id') id: string,
-  ) {
+  async getOrder(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.ordersService.getOrder(req.user, id);
   }
 
   @Put(':id/status')
   @Auth()
   async updateStatus(
-    @Req() req: RequestWithUser,
+    @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: UpdateOrderStatusDto,
   ) {
     return this.ordersService.updateOrderStatus(req.user, id, body);
   }
 }
-
-

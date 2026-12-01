@@ -8,6 +8,7 @@ import {
   Put,
   Request,
 } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Auth } from '../auth/auth.decorator';
 import { UsersService } from './users.service';
 import { CreateAddressDto, UpdateAddressDto } from './users.dto';
@@ -29,7 +30,7 @@ export class UsersAddressController {
   @Auth()
   async createAddress(
     @Body() body: CreateAddressDto,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
   ): Promise<Address> {
     const userId = req.user.id;
     const createData: CreateAddressRequest = {
@@ -42,7 +43,7 @@ export class UsersAddressController {
   @Get()
   @Auth()
   async getMyAddresses(
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
   ): Promise<GetAddressesByUserIdResponse> {
     const userId = req.user.id;
     const request: GetAddressesByUserIdRequest = { userId };
@@ -53,7 +54,7 @@ export class UsersAddressController {
   @Auth()
   async getAddressById(
     @Param('id') id: string,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
   ): Promise<Address> {
     const userId = req.user.id;
     const request: GetAddressByIdRequest = { id, userId };
@@ -65,7 +66,7 @@ export class UsersAddressController {
   async updateAddress(
     @Param('id') id: string,
     @Body() body: UpdateAddressDto,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
   ): Promise<Address> {
     const userId = req.user.id;
     const updateData: UpdateAddressRequest = {
@@ -80,7 +81,7 @@ export class UsersAddressController {
   @Auth()
   async deleteAddress(
     @Param('id') id: string,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
   ): Promise<{ success: boolean; message: string }> {
     const userId = req.user.id;
     const request: DeleteAddressRequest = { id, userId };

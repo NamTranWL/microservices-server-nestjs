@@ -1,8 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
 import {
@@ -29,10 +25,7 @@ import {
 import { BaseGatewayService, type GrpcError } from '@app/common';
 
 @Injectable()
-export class UsersService
-  extends BaseGatewayService
-  implements OnModuleInit
-{
+export class UsersService extends BaseGatewayService implements OnModuleInit {
   private usersService: UsersServiceGrpc;
 
   constructor(
@@ -158,4 +151,3 @@ export class UsersService
     }
   }
 }
-

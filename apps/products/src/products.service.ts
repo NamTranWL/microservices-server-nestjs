@@ -1,13 +1,9 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import { InjectModel } from '@nestjs/mongoose';
-import { type Model, isValidObjectId } from 'mongoose';
+import { type FilterQuery, type Model, isValidObjectId } from 'mongoose';
+import { escapeRegex } from '@app/common';
 import {
   CreateProductRequest,
   UpdateProductRequest,
@@ -55,7 +51,7 @@ export class ProductsService {
   async findById(id: string): Promise<ProductInterface> {
     if (!isValidObjectId(id)) {
       throw new RpcException({
-        code: status.INVALID_ARGUMENT, 
+        code: status.INVALID_ARGUMENT,
         message: 'Invalid Product ID format',
       });
     }
@@ -78,13 +74,11 @@ export class ProductsService {
       .exec();
 
     return {
-      products: products.map((product) => this.toProductMessage(product))
+      products: products.map((product) => this.toProductMessage(product)),
     };
   }
 
-  async update(
-    data: UpdateProductRequest,
-  ): Promise<ProductInterface> {
+  async update(data: UpdateProductRequest): Promise<ProductInterface> {
     const product = await this.productModel.findById(data.id).exec();
 
     if (!product) {
@@ -109,7 +103,8 @@ export class ProductsService {
     if (data.category !== undefined) product.category = data.category;
     if (data.stock !== undefined) product.stock = data.stock;
     if (data.images !== undefined) product.images = data.images;
-    if (data.thumbnailUrl !== undefined) product.thumbnailUrl = data.thumbnailUrl;
+    if (data.thumbnailUrl !== undefined)
+      product.thumbnailUrl = data.thumbnailUrl;
     if (data.discount !== undefined) product.discount = data.discount;
 
     await product.save();
@@ -152,26 +147,29 @@ export class ProductsService {
     const skip = (page - 1) * limit;
 
     // Build filter
-    const filter: any = {};
+    const filter: FilterQuery<Product> = {};
 
     if (query.category) {
       filter.category = query.category;
     }
 
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
-      filter.price = {};
+      const price: { $gte?: number; $lte?: number } = {};
       if (query.minPrice !== undefined) {
-        filter.price.$gte = query.minPrice;
+        price.$gte = query.minPrice;
       }
       if (query.maxPrice !== undefined) {
-        filter.price.$lte = query.maxPrice;
+        price.$lte = query.maxPrice;
       }
+      filter.price = price;
     }
 
     if (query.search) {
+      // Match user input literally, not as a regex.
+      const pattern = escapeRegex(query.search);
       filter.$or = [
-        { name: { $regex: query.search, $options: 'i' } },
-        { description: { $regex: query.search, $options: 'i' } },
+        { name: { $regex: pattern, $options: 'i' } },
+        { description: { $regex: pattern, $options: 'i' } },
       ];
     }
 
@@ -215,93 +213,6 @@ export class ProductsService {
 
     product.rating = rating;
     await product.save();
-
-    return this.toProductMessage(product);
-  }
-
-  async decreaseStock(
-    productId: string,
-    quantity: number,
-  ): Promise<ProductInterface> {
-    if (!isValidObjectId(productId)) {
-      throw new RpcException({
-        code: status.INVALID_ARGUMENT,
-        message: 'Invalid Product ID format',
-      });
-    }
-
-    if (quantity <= 0) {
-      throw new RpcException({
-        code: status.INVALID_ARGUMENT,
-        message: 'Quantity must be greater than 0',
-      });
-    }
-
-    // Use atomic operation to decrease stock
-    const product = await this.productModel
-      .findByIdAndUpdate(
-        productId,
-        { $inc: { stock: -quantity } },
-        { new: true },
-      )
-      .exec();
-
-    if (!product) {
-      throw new RpcException({
-        code: status.NOT_FOUND,
-        message: 'Product not found',
-      });
-    }
-
-    // Check if stock went negative (shouldn't happen if validation was done)
-    if (product.stock < 0) {
-      // Rollback
-      await this.productModel.findByIdAndUpdate(
-        productId,
-        { $inc: { stock: quantity } },
-      );
-      throw new RpcException({
-        code: status.FAILED_PRECONDITION,
-        message: 'Insufficient stock',
-      });
-    }
-
-    return this.toProductMessage(product);
-  }
-
-  async increaseStock(
-    productId: string,
-    quantity: number,
-  ): Promise<ProductInterface> {
-    if (!isValidObjectId(productId)) {
-      throw new RpcException({
-        code: status.INVALID_ARGUMENT,
-        message: 'Invalid Product ID format',
-      });
-    }
-
-    if (quantity <= 0) {
-      throw new RpcException({
-        code: status.INVALID_ARGUMENT,
-        message: 'Quantity must be greater than 0',
-      });
-    }
-
-    // Use atomic operation to increase stock
-    const product = await this.productModel
-      .findByIdAndUpdate(
-        productId,
-        { $inc: { stock: quantity } },
-        { new: true },
-      )
-      .exec();
-
-    if (!product) {
-      throw new RpcException({
-        code: status.NOT_FOUND,
-        message: 'Product not found',
-      });
-    }
 
     return this.toProductMessage(product);
   }

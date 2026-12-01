@@ -1,8 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { lastValueFrom } from 'rxjs';
 import {
@@ -18,10 +14,7 @@ import {
 import { BaseGatewayService, type GrpcError } from '@app/common';
 
 @Injectable()
-export class RatingsService
-  extends BaseGatewayService
-  implements OnModuleInit
-{
+export class RatingsService extends BaseGatewayService implements OnModuleInit {
   private ratingsService: RatingsServiceClient;
 
   constructor(
@@ -33,9 +26,7 @@ export class RatingsService
 
   onModuleInit(): void {
     this.ratingsService =
-      this.ratingsClient.getService<RatingsServiceClient>(
-        RATINGS_SERVICE_NAME,
-      );
+      this.ratingsClient.getService<RatingsServiceClient>(RATINGS_SERVICE_NAME);
   }
 
   async createOrUpdateRating(
@@ -67,12 +58,9 @@ export class RatingsService
     data: ListProductRatingsRequest,
   ): Promise<ListProductRatingsResponse> {
     try {
-      return await lastValueFrom(
-        this.ratingsService.ListProductRatings(data),
-      );
+      return await lastValueFrom(this.ratingsService.ListProductRatings(data));
     } catch (error) {
       this.handleGrpcError(error as GrpcError);
     }
   }
 }
-

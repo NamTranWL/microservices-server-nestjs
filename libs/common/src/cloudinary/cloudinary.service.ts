@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
-import { UploadApiResponse, UploadApiErrorResponse } from 'cloudinary';
+import type { UploadApiOptions, UploadApiResponse } from 'cloudinary';
 
 @Injectable()
 export class CloudinaryService {
@@ -20,7 +20,7 @@ export class CloudinaryService {
     folder?: string,
   ): Promise<UploadApiResponse> {
     return new Promise((resolve, reject) => {
-      const uploadOptions: any = {
+      const uploadOptions: UploadApiOptions = {
         resource_type: 'image',
       };
 
@@ -32,7 +32,7 @@ export class CloudinaryService {
         .upload_stream(uploadOptions, (error, result) => {
           if (error) {
             this.logger.error('Cloudinary upload error:', error);
-            reject(error);
+            reject(new Error(error.message));
           } else {
             resolve(result as UploadApiResponse);
           }
@@ -69,4 +69,3 @@ export class CloudinaryService {
     }
   }
 }
-

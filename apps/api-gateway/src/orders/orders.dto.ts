@@ -1,4 +1,14 @@
-import { IsArray, IsEnum, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Min, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 import { OrderStatus, PaymentMethod } from '@app/common/types/order.pb';
@@ -41,5 +51,3 @@ export class ListUserOrdersQueryDto {
   @Min(1)
   limit?: number;
 }
-
-

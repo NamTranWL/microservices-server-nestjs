@@ -12,8 +12,15 @@ export class Product {
   @Prop({ required: true })
   description: string;
 
-  @Prop({ required: true, min: 0 })
-  price: number;
+  @Prop({
+    required: true,
+    min: 0,
+    validate: {
+      validator: Number.isSafeInteger,
+      message: '{PATH} must be an integer amount of VND',
+    },
+  })
+  price: number; // VND
 
   @Prop({ required: true, trim: true, index: true })
   category: string;
@@ -41,6 +48,13 @@ export class Product {
   @Prop({ min: 0, max: 100, default: 0 })
   discount: number;
 
+  /**
+   * Order ids whose stock reservation currently holds units of this product.
+   * Makes each reservation step idempotent (see StockReservationService).
+   */
+  @Prop({ type: [String], default: [] })
+  pendingReservations: string[];
+
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -50,4 +64,3 @@ export const ProductSchema = SchemaFactory.createForClass(Product);
 // Create compound indexes for common queries
 ProductSchema.index({ category: 1, price: 1 });
 ProductSchema.index({ shopOwnerId: 1, createdAt: -1 });
-

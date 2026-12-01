@@ -42,4 +42,3 @@ export class ListProductRatingsQueryDto {
   @Max(100)
   limit?: number;
 }
-

@@ -5,7 +5,8 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response } from 'express';
+import { httpExceptionMessage } from '@app/common';
 
 export interface ErrorResponse {
   success: false;
@@ -23,21 +24,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
-
-      if (typeof exceptionResponse === 'string') {
-        message = exceptionResponse;
-      } else if (
-        exceptionResponse &&
-        typeof exceptionResponse === 'object'
-      ) {
-        // Lấy message từ exception response
-        const responseObj = exceptionResponse as any;
-        message =
-          (Array.isArray(responseObj.message)
-            ? responseObj.message.join(', ')
-            : exception.message);
-      }
+      message = httpExceptionMessage(exception);
     } else if (exception instanceof Error) {
       message = exception.message;
     }
@@ -51,4 +38,3 @@ export class HttpExceptionFilter implements ExceptionFilter {
     response.status(status).json(errorResponse);
   }
 }
-

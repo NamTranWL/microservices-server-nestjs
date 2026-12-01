@@ -8,15 +8,17 @@ import { AuthGatewayController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { RolesGuard } from './roles.guard';
 import { AuthGatewayService } from './auth.service';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
     ClientsModule.register([
       {
-        name: 'AUTH_PACKAGE',  
+        name: 'AUTH_PACKAGE',
         transport: Transport.GRPC,
         options: {
           package: 'auth',
+          loader: GRPC_LOADER_OPTIONS,
           protoPath: join(
             process.cwd(),
             process.env.AUTH_PROTO_PATH || 'proto/auth.proto',
@@ -25,10 +27,11 @@ import { AuthGatewayService } from './auth.service';
         },
       },
       {
-        name: 'USERS_PACKAGE',  
+        name: 'USERS_PACKAGE',
         transport: Transport.GRPC,
         options: {
           package: 'users',
+          loader: GRPC_LOADER_OPTIONS,
           protoPath: join(
             process.cwd(),
             process.env.USERS_PROTO_PATH || 'proto/users.proto',

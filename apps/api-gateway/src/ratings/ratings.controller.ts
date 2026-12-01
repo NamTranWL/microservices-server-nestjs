@@ -4,13 +4,13 @@ import {
   Get,
   Param,
   Post,
-  Put,
   Query,
   Request,
   UseInterceptors,
   UploadedFiles,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Auth } from '../auth/auth.decorator';
 import { RatingsService } from './ratings.service';
 import {
@@ -38,7 +38,7 @@ export class RatingsController {
   @UseInterceptors(FilesInterceptor('images', 10)) // Tối đa 10 ảnh
   async createOrUpdateRating(
     @Body() body: CreateOrUpdateRatingDto,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
     @UploadedFiles() files?: Express.Multer.File[],
   ): Promise<Rating> {
     const userId = req.user.id;
@@ -84,4 +84,3 @@ export class RatingsController {
     return this.ratingsService.listProductRatings(request);
   }
 }
-

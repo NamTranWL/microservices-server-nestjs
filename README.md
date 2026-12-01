@@ -1,204 +1,290 @@
-# Microservices E-commerce Backend (NestJS)
+# TibiShop backend
 
-Backend system for an e-commerce platform built with NestJS microservices, gRPC, MongoDB, and an API Gateway.
+E-commerce backend built as NestJS microservices behind an API gateway, with a
+Spring Boot payment service. Ordering and paying is an orchestrated saga across
+the orders, products and payment services: stock is reserved atomically,
+payments go through VNPay, and every step is idempotent, so retries, duplicate
+callbacks and crashes never double-charge, oversell or lose stock.
 
-## Overview
-
-This repository contains:
-
-- `api-gateway`: HTTP entry point for clients
-- `auth`: authentication and JWT token service
-- `users`: user profile, address, and shop management
-- `products`: product catalog and stock management
-- `orders`: order creation and status management
-- `ratings`: product ratings and rating summary aggregation
-- `email`: activation email sending service
-- `libs/common`: shared protobuf types, error mapping, Cloudinary module, helpers
-- `proto/`: protobuf contracts for all gRPC services
+- **NestJS 11 / TypeScript 6 / Node 24**: gateway, auth, users, email, products, orders, ratings
+- **Spring Boot 4.2 / Java 21**: payment service (VNPay, IPN, reconciliation, transactional outbox)
+- **gRPC** between services, **Kafka** for payment events, **MongoDB** and **PostgreSQL**
+- Tests run against real MongoDB, PostgreSQL and Kafka (Testcontainers) in CI
 
 ## Architecture
 
-- Client -> `API Gateway` (`/api/*`)
-- API Gateway -> gRPC calls to internal services
-- Services use MongoDB (via Mongoose) for persistence
-- Cross-service business flows:
-- Order creation validates user/profile + default address + product stock
-- Stock is decreased through product service and rolled back on partial failure
-- Rating updates are aggregated and synced back to product rating
+```mermaid
+flowchart LR
+  client([Web client]) -->|HTTP /api| gw[API gateway]
+  gw -->|gRPC| auth[auth]
+  gw -->|gRPC| users[users]
+  gw -->|gRPC| products[products]
+  gw -->|gRPC| orders[orders]
+  gw -->|gRPC| ratings[ratings]
+  users -->|gRPC| email[email]
+  orders -->|gRPC: profile, address| users
+  orders -->|gRPC: Reserve / Commit / ReleaseStock| products
+  orders -->|gRPC: CreatePayment / GetPayment| payment[payment<br/>Spring Boot]
+  payment -->|outbox relay| kafka[(Kafka<br/>payment.events)]
+  kafka -->|consumer| orders
+  client -.->|redirect to pay| vnpay[VNPay]
+  vnpay -.->|IPN, signed| payment
+  auth & users & products & orders & ratings --- mongo[(MongoDB<br/>replica set)]
+  payment --- pg[(PostgreSQL)]
+```
 
-### Default ports
+| Service     | Port                          | Notes                                        |
+| ----------- | ----------------------------- | -------------------------------------------- |
+| API gateway | `8080` (HTTP)                 | all client traffic, `/api/*`                 |
+| auth        | `50051`                       | JWT                                          |
+| users       | `50052`                       | profiles, addresses, shops                   |
+| email       | `50053`                       | activation emails                            |
+| products    | `50054`                       | catalogue, stock reservations                |
+| orders      | `50055`                       | order saga, payment events consumer, sweeper |
+| ratings     | `50056`                       |                                              |
+| payment     | `50057` (gRPC), `8085` (HTTP) | VNPay IPN/return, mock checkout              |
+| Kafka UI    | `8081`                        | `docker compose --profile tools up -d`       |
 
-- API Gateway: `8080`
-- Auth gRPC: `50051`
-- Users gRPC: `50052`
-- Email gRPC: `50053`
-- Products gRPC: `50054`
-- Orders gRPC: `50055`
-- Ratings gRPC: `50056`
+## Ordering and paying
 
-## Tech Stack
+### Happy path
 
-- NestJS 11
-- TypeScript
-- gRPC + Protocol Buffers
-- MongoDB + Mongoose
-- JWT + Passport
-- Class Validator / Class Transformer
-- Cloudinary (image upload)
-- Nodemailer + Handlebars (email templates)
+```mermaid
+sequenceDiagram
+  autonumber
+  actor B as Buyer
+  participant GW as Gateway
+  participant O as Orders
+  participant P as Products
+  participant PAY as Payment
+  participant V as VNPay
+  participant K as Kafka
 
-## Prerequisites
+  B->>GW: POST /orders (Idempotency-Key)
+  GW->>O: CreateOrder
+  O->>O: insert order PENDING (unique userId + key)
+  O->>P: ReserveStock(orderId, items)
+  P-->>O: RESERVED
+  O->>O: PENDING → STOCK_RESERVED
+  O->>PAY: CreatePayment(orderId, amount)
+  PAY->>PAY: insert payment PENDING (unique orderId), sign VNPay URL
+  PAY-->>O: paymentUrl, expiresAt
+  O->>O: STOCK_RESERVED → AWAITING_PAYMENT
+  O-->>B: order + paymentUrl
+  B->>V: pay
+  V->>PAY: IPN (HMAC-SHA512 signed)
+  PAY->>PAY: one transaction: PENDING → SUCCEEDED + outbox row
+  PAY-->>V: RspCode 00
+  V-->>B: redirect to return page (display only)
+  PAY->>K: outbox relay publishes PaymentSucceeded (key = orderId)
+  K->>O: PaymentSucceeded
+  O->>O: one transaction: inbox row + AWAITING_PAYMENT → PAID
+  O->>K: commit offset
+  O->>P: CommitStock
+  B->>GW: GET /orders/:id (poll)
+  GW-->>B: PAID
+```
 
-- Node.js (recommended: 20+)
-- pnpm
-- MongoDB instance
-- Cloudinary account (for image upload)
-- SMTP account (for activation emails)
+### Compensation and recovery
 
-## Setup
+```mermaid
+sequenceDiagram
+  autonumber
+  participant O as Orders
+  participant P as Products
+  participant PAY as Payment
+  participant K as Kafka
+
+  Note over PAY: buyer cancels, card declined, or link expires
+  PAY->>PAY: PENDING → FAILED / EXPIRED + outbox row
+  PAY->>K: PaymentFailed / PaymentExpired
+  K->>O: event
+  O->>O: inbox row + AWAITING_PAYMENT → CANCELLED
+  O->>P: ReleaseStock (compensation)
+
+  Note over PAY: IPN lost or our server was down
+  PAY->>PAY: reconciliation job: querydr at VNPay → settle, or EXPIRED<br/>after expiry + grace (never on an unknown answer)
+
+  Note over O: orders crashed mid-saga, or an event was lost
+  O->>O: sweeper (every 30 s)
+  O->>PAY: GetPayment for stuck / overdue orders
+  O->>P: retry Commit / ReleaseStock until confirmed
+```
+
+### What keeps it consistent
+
+| Failure                                                | Mechanism                                                                                                              | Proven by                                                                 |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Double click / client retry on `POST /orders`          | `Idempotency-Key` + unique index `{userId, idempotencyKey}`; a retry resumes the same order                            | 20 concurrent identical requests → 1 order                                |
+| Overselling under load                                 | stock taken by one conditional update `stock ≥ qty`, marked per order (no multi-document transactions)                 | 1,000 concurrent orders for 100 units → exactly 100, stock never negative |
+| Reserve crashed half way / release arrives mid-reserve | reservation `RESERVING → RESERVED/RELEASED` with compare-and-set; per-order markers make each step apply once          | crash-resume, partial release and injected-interleaving tests             |
+| Forged or tampered VNPay callback                      | HMAC-SHA512 over sorted, URL-encoded `vnp_*` params, constant-time compare; amount and merchant checked                | signature vector computed with `openssl`; forged IPN → `97`               |
+| Duplicate / concurrent IPNs                            | `UPDATE … WHERE status = 'PENDING'` + outbox row in one transaction                                                    | 16 concurrent IPNs → 1 event                                              |
+| Lost IPN, gateway timeout                              | reconciliation job via `querydr`; never expires on an unknown answer                                                   | fault-injecting provider tests                                            |
+| Paid after expiry                                      | payment → `NEEDS_REFUND`, order flagged `refundRequired` (never resurrected)                                           | IPN and saga tests                                                        |
+| Event published twice / two relays                     | outbox relay locks rows `FOR UPDATE SKIP LOCKED`; consumer dedupes by `eventId`                                        | 4 parallel relays → each event once                                       |
+| Crash after DB commit, before Kafka offset commit      | inbox row (`processed_events`) in the same Mongo transaction as the order change; offsets committed by hand afterwards | crash test: new consumer gets the event again, applies nothing            |
+| Malformed event                                        | skipped and logged instead of blocking the partition                                                                   | poison-message test                                                       |
+| Services down mid-saga                                 | stock kept while payment is unavailable; sweeper resumes, reconciles, and retries stock commits/releases               | 6 sweeper scenarios                                                       |
+
+Every status change in both services is compare-and-set on the current status,
+and the order state machine rejects illegal transitions:
+
+```
+PENDING → STOCK_RESERVED → AWAITING_PAYMENT → PAID → CONFIRMED → PROCESSING → SHIPPED → DELIVERED
+PENDING | STOCK_RESERVED | AWAITING_PAYMENT → CANCELLED
+```
+
+## Data model (saga)
+
+```mermaid
+erDiagram
+  ORDERS ||--o| STOCK_RESERVATIONS : "orderId"
+  ORDERS ||--o| PAYMENTS : "order_id"
+  ORDERS ||--o{ PROCESSED_EVENTS : "orderId"
+  PAYMENTS ||--o{ OUTBOX : "aggregate_id"
+  PRODUCTS }o--o{ STOCK_RESERVATIONS : "items / pendingReservations"
+
+  ORDERS {
+    ObjectId _id
+    ObjectId userId
+    string idempotencyKey "unique per user"
+    string requestHash
+    int totalAmount "VND"
+    string status
+    string paymentUrl
+    date paymentExpiresAt
+    string stockSettlement "COMMIT | RELEASE"
+    date stockSettledAt
+    bool refundRequired
+  }
+  PROCESSED_EVENTS {
+    string _id "eventId"
+    string type
+    string orderId
+  }
+  PRODUCTS {
+    ObjectId _id
+    int price "VND"
+    int stock "never negative"
+    string_array pendingReservations "order ids holding stock"
+  }
+  STOCK_RESERVATIONS {
+    string orderId "unique"
+    array items
+    string status "RESERVING | RESERVED | RELEASED | COMMITTED"
+    string failureReason
+  }
+  PAYMENTS {
+    bigint id
+    varchar order_id "unique"
+    bigint amount "VND"
+    varchar status "PENDING | SUCCEEDED | FAILED | EXPIRED | NEEDS_REFUND"
+    varchar provider_txn_ref "unique"
+    varchar provider_txn_no
+    text payment_url
+    timestamptz expires_at
+  }
+  OUTBOX {
+    bigint id
+    uuid event_id "unique"
+    varchar aggregate_id "orderId"
+    varchar event_type
+    jsonb payload
+    timestamptz published_at "null until sent"
+  }
+```
+
+MongoDB collections live in the services that own them (`orders` and
+`processed_events` in orders, `products` and `stock_reservations` in products);
+`payments` and `outbox` are PostgreSQL tables in the payment service.
+Money is always an integer number of VND (`int64` on the wire).
+
+## Running locally
+
+Prerequisites: Node 24, pnpm 11, Docker. Java is optional: the Gradle wrapper
+downloads JDK 21 if it is missing.
 
 ```bash
 pnpm install
+cp .env.example .env   # then fill in the values marked below
+docker compose up -d   # MongoDB replica set, Kafka (+ payment.events topic), PostgreSQL
+pnpm dev               # all NestJS services + the payment service
 ```
 
-Create `.env` in project root:
+`.env` values you must provide yourself: `JWT_SECRET`, the `MAIL_*` SMTP
+account and the `CLOUDINARY_*` keys. Everything for the saga works with the
+defaults: `PAYMENT_PROVIDER=mock` serves a local checkout page that behaves
+like VNPay (signed redirect, signed IPN), so no merchant account is needed.
 
-```env
-# Database
-MONGO_URI=mongodb://localhost:27017/microservices
+To use the VNPay sandbox instead, set `PAYMENT_PROVIDER=vnpay`,
+`VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, and point `VNPAY_RETURN_URL` and
+the IPN URL registered with VNPay at a public HTTPS address of the payment
+service (e.g. through a tunnel). The payment service reads its settings from
+environment variables, not from `.env`; `pnpm dev` passes them through only if
+you export them (`set -a; source .env; set +a`).
 
-# JWT
-JWT_SECRET=your_jwt_secret
-JWT_EXPIRES_IN=3h
+Trying a payment:
 
-# Activation link base URL (used by users service)
-CLIENT_APP_URL=http://localhost:3000
-API_GATEWAY_URL=http://localhost:8080
+1. Register and activate a user, add a default address, and create a product
+   (see the endpoints below).
+2. `POST /api/orders` with an `Idempotency-Key` header → the response contains
+   `paymentUrl`.
+3. Open `paymentUrl`, press **Pay** (or **Cancel**).
+4. `GET /api/orders/:id` → `PAID` (or `CANCELLED`, with the stock returned).
 
-# Email SMTP
-MAIL_HOST=smtp.gmail.com
-MAIL_PORT=587
-MAIL_USER=your_email@gmail.com
-MAIL_PASSWORD=your_email_password
-MAIL_FROM=noreply@example.com
+Kafka UI (`docker compose --profile tools up -d`, port 8081) shows the
+`payment.events` messages.
 
-# Cloudinary
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-
-# gRPC URLs (optional if using defaults)
-AUTH_GRPC_URL=0.0.0.0:50051
-USERS_GRPC_URL=0.0.0.0:50052
-EMAIL_GRPC_URL=0.0.0.0:50053
-PRODUCTS_GRPC_URL=0.0.0.0:50054
-ORDERS_GRPC_URL=0.0.0.0:50055
-RATINGS_GRPC_URL=0.0.0.0:50056
-
-# Proto paths (optional; defaults to proto/*.proto)
-AUTH_PROTO_PATH=proto/auth.proto
-USERS_PROTO_PATH=proto/users.proto
-EMAIL_PROTO_PATH=proto/email.proto
-PRODUCTS_PROTO_PATH=proto/products.proto
-ORDERS_PROTO_PATH=proto/orders.proto
-RATINGS_PROTO_PATH=proto/ratings.proto
-```
-
-## Run Services (Development)
-
-Run each service in a separate terminal:
+## Tests
 
 ```bash
-pnpm run start:dev:api
-pnpm run start:auth:dev
-pnpm run start:users:dev
-pnpm run start:email:dev
-pnpm run start:products:dev
-pnpm run start:orders:dev
-pnpm run start:ratings:dev
+pnpm test:unit              # fast unit tests
+pnpm test:int               # integration tests (Docker: MongoDB, Kafka)
+pnpm test:ci                # everything, with coverage (what CI runs)
+cd services/payment && ./gradlew test   # JUnit 5 + Testcontainers PostgreSQL/Kafka
 ```
 
-Note: current `pnpm run dev` script includes `carts`, but there is no `apps/carts` service in this repository.
+CI (`.github/workflows/ci.yml`) runs lint (type-checked ESLint, no `any`),
+format check, type check and all tests for the NestJS apps, and
+`./gradlew build --warning-mode fail` for the payment service. The concurrency
+and failure tests were checked by mutation: removing a guard (the
+`stock ≥ qty` condition, a compare-and-set, the signature check, `SKIP LOCKED`,
+the inbox, committing the offset after handling, …) makes them fail.
 
-## API Gateway Base URL
+## HTTP API
 
-```text
-http://localhost:8080/api
-```
+Base URL `http://localhost:8080/api`. Frontend-facing changes made for the
+payment saga are listed in [API_CHANGES.md](API_CHANGES.md).
 
-## Main HTTP Endpoints
+- **Auth**: `POST /auth/register`, `POST /auth/login`, `GET /auth/activate?code=…`
+- **Users**: `GET /users/profile/my-profile`, `PUT /users/profile`,
+  `POST|GET /users/addresses`, `PUT|DELETE /users/addresses/:id`,
+  `POST /users/shops`, `GET /users/shops/my-shop`, `GET /users/shops`
+- **Products**: `POST /products` (multipart), `GET /products`,
+  `GET|PUT|DELETE /products/:id`
+- **Orders**: `POST /orders` (`Idempotency-Key` header), `GET /orders/my-orders`,
+  `GET /orders/shop`, `GET /orders/:id`, `PUT /orders/:id/status` (shop owner)
+- **Ratings**: `POST /ratings` (multipart), `GET /ratings/product/:productId/summary`,
+  `GET /ratings/product/:productId`
+- **Upload**: `POST /upload/images` (JPEG/PNG/JPG/WEBP, max 10 files)
+- **Payment service** (port 8085): `GET /payments/vnpay/ipn` (called by VNPay),
+  `GET /payments/vnpay/return` (browser redirect, display only)
 
-### Auth
+## Known limitations
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/activate?code=...`
-
-### Users
-
-- `GET /api/users/profile/my-profile`
-- `PUT /api/users/profile`
-- `POST /api/users/addresses`
-- `GET /api/users/addresses`
-- `PUT /api/users/addresses/:id`
-- `DELETE /api/users/addresses/:id`
-- `POST /api/users/shops`
-- `GET /api/users/shops/my-shop`
-- `GET /api/users/shops`
-
-### Products
-
-- `POST /api/products` (supports multipart upload for thumbnail/images)
-- `GET /api/products`
-- `GET /api/products/:id`
-- `PUT /api/products/:id`
-- `DELETE /api/products/:id`
-
-### Orders
-
-- `POST /api/orders`
-- `GET /api/orders/my-orders`
-- `GET /api/orders/shop`
-- `GET /api/orders/:id`
-- `PUT /api/orders/:id/status`
-
-### Ratings
-
-- `POST /api/ratings` (supports multipart image upload)
-- `GET /api/ratings/product/:productId/summary`
-- `GET /api/ratings/product/:productId`
-
-### Upload
-
-- `POST /api/upload/images` (JPEG/PNG/JPG/WEBP, max 10 files)
-
-## Testing and Quality
-
-```bash
-pnpm run lint
-pnpm run test
-pnpm run test:cov
-```
-
-## Project Structure
-
-```text
-apps/
-  api-gateway/
-  auth/
-  users/
-  email/
-  products/
-  orders/
-  ratings/
-libs/
-  common/
-proto/
-```
-
-## Notes
-
-- API Gateway applies global validation and standardized response/error formatting.
-- gRPC error codes are mapped to HTTP errors in gateway services.
-- Auth flow uses bcrypt + JWT and account activation via email link/code.
-
+- **Refunds are manual.** A payment that succeeds after its order was
+  cancelled is marked `NEEDS_REFUND` / `refundRequired` and logged; there is no
+  automatic refund call.
+- **VNPay `querydr` response checksum** follows the documentation, which has a
+  typo at exactly that spot, and has not yet been checked against a live
+  sandbox response. If it is wrong, reconciliation only logs errors and leaves
+  payments `PENDING` (it never expires one it cannot verify).
+- **At-least-once delivery.** The outbox can publish an event twice if the
+  relay crashes between Kafka's acknowledgement and its own commit; the orders
+  consumer dedupes by `eventId`. There is no dead-letter topic: malformed
+  events are skipped and logged.
+- **One shop per order**, VND only, VNPay only.
+- **IPN needs a public HTTPS URL**, so real VNPay payments need a tunnel or a
+  deployment; the mock provider covers local development.
+- The web frontend has not been updated for the new order flow yet.

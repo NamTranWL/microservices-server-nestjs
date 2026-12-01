@@ -7,4 +7,3 @@ import { CloudinaryModule } from '@app/common';
   controllers: [UploadController],
 })
 export class UploadModule {}
-

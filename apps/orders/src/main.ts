@@ -5,6 +5,7 @@ import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 
 import { OrdersModule } from './orders.module';
 import { GrpcExceptionsFilter } from '@app/common/grpc-exceptions.filter';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 async function bootstrap() {
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(
@@ -14,6 +15,7 @@ async function bootstrap() {
       options: {
         url: process.env.ORDERS_GRPC_URL || '0.0.0.0:50055',
         package: 'orders',
+        loader: GRPC_LOADER_OPTIONS,
         protoPath: join(process.cwd(), 'proto', 'orders.proto'),
       },
     },
@@ -24,6 +26,4 @@ async function bootstrap() {
   await app.listen();
 }
 
-bootstrap();
-
-
+void bootstrap();

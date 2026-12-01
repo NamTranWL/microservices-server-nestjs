@@ -6,6 +6,7 @@ import { UsersProfileController } from './users-profile.controller';
 import { UsersAddressController } from './users-address.controller';
 import { UsersService } from './users.service';
 import { CloudinaryModule } from '@app/common';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
@@ -19,7 +20,9 @@ import { CloudinaryModule } from '@app/common';
           options: {
             url: config.get<string>('USERS_GRPC_URL') || '0.0.0.0:50053',
             package: 'users',
-            protoPath: config.get<string>('USERS_PROTO_PATH') || 'proto/users.proto',
+            loader: GRPC_LOADER_OPTIONS,
+            protoPath:
+              config.get<string>('USERS_PROTO_PATH') || 'proto/users.proto',
           },
         }),
       },
@@ -34,4 +37,3 @@ import { CloudinaryModule } from '@app/common';
   providers: [UsersService],
 })
 export class UsersHttpModule {}
-

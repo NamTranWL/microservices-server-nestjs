@@ -4,8 +4,8 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { join } from 'path';
 import { RatingsController } from './ratings.controller';
 import { RatingsService } from './ratings.service';
-import { RATINGS_PACKAGE } from '@app/common/types/rating.pb';
 import { CloudinaryModule } from '@app/common';
+import { GRPC_LOADER_OPTIONS } from '@app/common/grpc-loader';
 
 @Module({
   imports: [
@@ -17,9 +17,9 @@ import { CloudinaryModule } from '@app/common';
         useFactory: (config: ConfigService) => ({
           transport: Transport.GRPC,
           options: {
-            url:
-              config.get<string>('RATINGS_GRPC_URL') || '0.0.0.0:50056',
+            url: config.get<string>('RATINGS_GRPC_URL') || '0.0.0.0:50056',
             package: 'ratings',
+            loader: GRPC_LOADER_OPTIONS,
             protoPath:
               config.get<string>('RATINGS_PROTO_PATH') ||
               join(process.cwd(), 'proto', 'ratings.proto'),
@@ -33,4 +33,3 @@ import { CloudinaryModule } from '@app/common';
   providers: [RatingsService],
 })
 export class RatingsHttpModule {}
-

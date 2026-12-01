@@ -10,7 +10,7 @@ import { RpcException } from '@nestjs/microservices';
 import { status } from '@grpc/grpc-js';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { FilterQuery, Model } from 'mongoose';
 import dayjs from 'dayjs';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
@@ -33,14 +33,9 @@ import type {
   GetAddressesByUserIdRequest,
   DeleteAddressRequest,
   GetAddressesByUserIdResponse,
-  ListShopsRequest,
-  ListShopsResponse,
 } from '@app/common/types/user.pb';
 import { ShopStatus } from '@app/common/types/user.pb';
-import type {
-  EmailServiceClient,
-  SendActivationEmailRequest,
-} from './grpc/interfaces/email';
+import type { EmailServiceClient } from './grpc/interfaces/email';
 import { Shop, ShopDocument } from './schemas/shop.schema';
 import { Address, AddressDocument } from './schemas/address.shema';
 
@@ -112,7 +107,7 @@ export class UsersService implements OnModuleInit {
           name: created.name,
           activationCode: codeID,
           activationLink,
-        } as SendActivationEmailRequest),
+        }),
       );
     } catch (err: unknown) {
       this.logger.error('Failed to send activation email', String(err));
@@ -175,8 +170,7 @@ export class UsersService implements OnModuleInit {
     }
 
     Object.assign(user, updates);
-    // `updatedAt` is added by mongoose timestamps; cast to any to satisfy TS typings
-    (user as any).updatedAt = new Date();
+    // `updatedAt` is maintained by Mongoose timestamps on save.
     await user.save();
 
     return this.toUserResponse(user);
@@ -203,7 +197,7 @@ export class UsersService implements OnModuleInit {
     if (data.nationality !== undefined) user.nationality = data.nationality;
     if (data.phone !== undefined) user.phone = data.phone;
     if (data.avatar !== undefined) user.avatar = data.avatar;
-    
+
     // Handle defaultAddressId - validate that address belongs to user
     if (data.defaultAddressId !== undefined) {
       if (data.defaultAddressId) {
@@ -229,25 +223,6 @@ export class UsersService implements OnModuleInit {
     return this.toUserResponse(user);
   }
 
-  async login(data: {
-    email: string;
-    password: string;
-  }): Promise<{ access_token: string; user: any }> {
-    const user = await this.userModel.findOne({ email: data.email }).exec();
-    if (!user) {
-      throw new NotFoundException('Invalid credentials');
-    }
-
-    const bcrypt = await import('bcrypt');
-    const isValid = await bcrypt.compare(data.password, user.passwordHash);
-    if (!isValid) {
-      throw new NotFoundException('Invalid credentials');
-    }
-
-    const userCopy: any = this.toUserResponse(user);
-    return { access_token: 'fake-jwt-token', user: userCopy } as any;
-  }
-
   async registerShop(data: RegisterShopRequest): Promise<ShopInterface> {
     const shop = await this.shopModel.findOne({ ownerId: data.ownerId }).exec();
     if (shop) {
@@ -266,7 +241,7 @@ export class UsersService implements OnModuleInit {
     });
     return this.toShopResponse(newShop);
   }
-  
+
   async getShopByUserId(userId: string): Promise<ShopInterface> {
     const shop = await this.shopModel.findOne({ ownerId: userId }).exec();
     if (!shop) {
@@ -279,7 +254,9 @@ export class UsersService implements OnModuleInit {
   }
 
   async updateShop(data: UpdateShopRequest): Promise<ShopInterface> {
-    const shop = await this.shopModel.findByIdAndUpdate(data.id, data, { new: true }).exec();
+    const shop = await this.shopModel
+      .findByIdAndUpdate(data.id, data, { new: true })
+      .exec();
     if (shop?.ownerId.toString() !== data.ownerId) {
       throw new RpcException({
         code: status.PERMISSION_DENIED,
@@ -307,7 +284,7 @@ export class UsersService implements OnModuleInit {
 
     shop.status = data.status;
     await shop.save();
-    
+
     return this.toShopResponse(shop);
   }
 
@@ -315,9 +292,14 @@ export class UsersService implements OnModuleInit {
     page: number = 1,
     limit: number = 10,
     status?: string,
-  ): Promise<{ shops: ShopInterface[]; total: number; page: number; limit: number }> {
+  ): Promise<{
+    shops: ShopInterface[];
+    total: number;
+    page: number;
+    limit: number;
+  }> {
     const skip = (page - 1) * limit;
-    const query: any = {};
+    const query: FilterQuery<Shop> = {};
 
     if (status) {
       query.status = status;
@@ -360,7 +342,7 @@ export class UsersService implements OnModuleInit {
     includePasswordHash = false,
   ): UserInterface {
     return {
-      id: user.id,
+      id: user._id.toString(),
       email: user.email,
       name: user.name,
       role: user.role,

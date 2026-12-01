@@ -28,12 +28,16 @@ export class OrdersController {
   }
 
   @GrpcMethod(ORDERS_SERVICE_NAME, 'ListUserOrders')
-  async ListUserOrders(data: ListUserOrdersRequest): Promise<ListUserOrdersResponse> {
+  async ListUserOrders(
+    data: ListUserOrdersRequest,
+  ): Promise<ListUserOrdersResponse> {
     return this.ordersService.listUserOrders(data);
   }
 
   @GrpcMethod(ORDERS_SERVICE_NAME, 'ListShopOrders')
-  async ListShopOrders(data: ListShopOrdersRequest): Promise<ListUserOrdersResponse> {
+  async ListShopOrders(
+    data: ListShopOrdersRequest,
+  ): Promise<ListUserOrdersResponse> {
     return this.ordersService.listShopOrders(data);
   }
 
@@ -46,5 +50,3 @@ export class OrdersController {
     );
   }
 }
-
-

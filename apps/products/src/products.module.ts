@@ -5,6 +5,11 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { Product, ProductSchema } from './product.schema';
+import {
+  StockReservation,
+  StockReservationSchema,
+} from './stock/stock-reservation.schema';
+import { StockReservationService } from './stock/stock-reservation.service';
 
 @Module({
   imports: [
@@ -22,9 +27,12 @@ import { Product, ProductSchema } from './product.schema';
         };
       },
     }),
-    MongooseModule.forFeature([{ name: Product.name, schema: ProductSchema }]),
+    MongooseModule.forFeature([
+      { name: Product.name, schema: ProductSchema },
+      { name: StockReservation.name, schema: StockReservationSchema },
+    ]),
   ],
   controllers: [ProductsController],
-  providers: [ProductsService],
+  providers: [ProductsService, StockReservationService],
 })
 export class ProductsModule {}

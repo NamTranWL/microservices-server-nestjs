@@ -13,17 +13,23 @@ export interface StandardResponse<T> {
   data?: T;
 }
 
+function isStandardResponse<T>(data: unknown): data is StandardResponse<T> {
+  return typeof data === 'object' && data !== null && 'success' in data;
+}
+
 @Injectable()
-export class ResponseInterceptor<T>
-  implements NestInterceptor<T, StandardResponse<T>> {
+export class ResponseInterceptor<T> implements NestInterceptor<
+  T,
+  StandardResponse<T>
+> {
   intercept(
     context: ExecutionContext,
-    next: CallHandler,
+    next: CallHandler<T>,
   ): Observable<StandardResponse<T>> {
     return next.handle().pipe(
-      map((data) => {
+      map((data): StandardResponse<T> => {
         // Nếu response đã có format chuẩn rồi thì giữ nguyên
-        if (data && typeof data === 'object' && 'success' in data) {
+        if (isStandardResponse<T>(data)) {
           return data;
         }
 
@@ -36,4 +42,3 @@ export class ResponseInterceptor<T>
     );
   }
 }
-

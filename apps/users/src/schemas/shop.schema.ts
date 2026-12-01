@@ -1,4 +1,4 @@
-import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema, type HydratedDocument } from 'mongoose';
 
 import { ShopStatus } from '@app/common/types/user.pb';
@@ -14,7 +14,7 @@ export class Shop {
   bussinessEmail: string;
 
   @Prop({ required: true })
-  warehouseAddress: string;    
+  warehouseAddress: string;
 
   @Prop({ enum: Object.values(ShopStatus), default: ShopStatus.PENDING })
   status: ShopStatus;
@@ -32,6 +32,6 @@ export class Shop {
 
   createdAt?: Date;
   updatedAt?: Date;
-}   
+}
 
 export const ShopSchema = SchemaFactory.createForClass(Shop);
