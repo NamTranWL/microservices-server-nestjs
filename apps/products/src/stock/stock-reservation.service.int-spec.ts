@@ -1,6 +1,6 @@
 /**
- * Integration tests for stock reservations against a real MongoDB replica
- * set (Testcontainers), so transactions and write conflicts are real.
+ * Integration tests for stock reservations against a real MongoDB
+ * (Testcontainers), so concurrent conditional updates race for real.
  *
  * Requires Docker.
  */
@@ -182,6 +182,76 @@ describe('StockReservationService (MongoDB integration)', () => {
       expect(await stockOf(productId)).toBe(10);
     });
 
+    it('a release racing an in-flight reserve leaves nothing held', async () => {
+      for (let round = 0; round < 20; round++) {
+        const ids = await Promise.all(
+          Array.from({ length: 5 }, () => createProduct(10)),
+        );
+        const orderId = newOrderId();
+
+        await Promise.allSettled([
+          service.reserve({
+            orderId,
+            items: ids.map((productId) => ({ productId, quantity: 1 })),
+          }),
+          service.release(orderId),
+        ]);
+
+        for (const id of ids) {
+          expect(await stockOf(id)).toBe(10);
+        }
+        expect((await reservations.findOne({ orderId }).lean())?.status).toBe(
+          StockReservationStatus.RELEASED,
+        );
+      }
+    });
+
+    it('a release landing between two item takes wins over the reserve', async () => {
+      const first = await createProduct(10);
+      const second = await createProduct(10);
+      const orderId = newOrderId();
+
+      // Run release right after the reserve takes its first item.
+      const updateOne = products.updateOne.bind(products);
+      let injected = false;
+      const spy = jest.spyOn(products, 'updateOne').mockImplementation(((
+        ...args: Parameters<typeof updateOne>
+      ) => {
+        const query = updateOne(...args);
+        if (injected || !JSON.stringify(args[0]).includes('$gte')) {
+          return query;
+        }
+        injected = true;
+        return query.then(async (res) => {
+          await service.release(orderId);
+          return res;
+        });
+      }) as typeof products.updateOne);
+
+      try {
+        expect(
+          await codeOf(
+            service.reserve({
+              orderId,
+              items: [
+                { productId: first, quantity: 3 },
+                { productId: second, quantity: 4 },
+              ],
+            }),
+          ),
+        ).toBe(GrpcStatus.FAILED_PRECONDITION);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(injected).toBe(true);
+      expect(await stockOf(first)).toBe(10);
+      expect(await stockOf(second)).toBe(10);
+      expect((await reservations.findOne({ orderId }).lean())?.status).toBe(
+        StockReservationStatus.RELEASED,
+      );
+    });
+
     it('a release racing a commit: exactly one wins and stock stays consistent', async () => {
       const productId = await createProduct(10);
       const orderId = newOrderId();
@@ -224,7 +294,72 @@ describe('StockReservationService (MongoDB integration)', () => {
       expect(code).toBe(GrpcStatus.FAILED_PRECONDITION);
       expect(await stockOf(plenty)).toBe(5);
       expect(await stockOf(scarce)).toBe(1);
-      expect(await reservations.countDocuments()).toBe(0);
+      expect(await reservations.findOne().lean()).toMatchObject({
+        status: StockReservationStatus.RELEASED,
+        failureReason: `Insufficient stock for product ${scarce}`,
+      });
+      expect(
+        await products.countDocuments({ pendingReservations: { $ne: [] } }),
+      ).toBe(0);
+    });
+
+    it('a failed order stays failed when retried, without touching stock', async () => {
+      const productId = await createProduct(1);
+      const req = {
+        orderId: newOrderId(),
+        items: [{ productId, quantity: 2 }],
+      };
+      await codeOf(service.reserve(req));
+      await products.updateOne({ _id: productId }, { $set: { stock: 10 } });
+
+      expect(await codeOf(service.reserve(req))).toBe(
+        GrpcStatus.FAILED_PRECONDITION,
+      );
+      expect(await stockOf(productId)).toBe(10);
+    });
+
+    it('resumes a reservation that crashed half way, taking each item once', async () => {
+      const first = await createProduct(5);
+      const second = await createProduct(5);
+      const orderId = newOrderId();
+      const items = [
+        { productId: first, quantity: 2 },
+        { productId: second, quantity: 3 },
+      ].sort((a, b) => (a.productId < b.productId ? -1 : 1));
+      // Simulate a crash after the first item was taken.
+      await reservations.create({
+        orderId,
+        items,
+        status: StockReservationStatus.RESERVING,
+      });
+      await products.updateOne(
+        { _id: items[0].productId },
+        {
+          $inc: { stock: -items[0].quantity },
+          $addToSet: { pendingReservations: orderId },
+        },
+      );
+
+      const result = await service.reserve({ orderId, items });
+
+      expect(result.status).toBe(StockReservationStatus.RESERVED);
+      expect(await stockOf(first)).toBe(3);
+      expect(await stockOf(second)).toBe(2);
+    });
+
+    it('never returns the internal RESERVING status', async () => {
+      const productId = await createProduct(5);
+      const orderId = newOrderId();
+      const req = { orderId, items: [{ productId, quantity: 1 }] };
+
+      const results = await Promise.all(
+        Array.from({ length: 20 }, () => service.reserve(req)),
+      );
+
+      expect(new Set(results.map((r) => r.status))).toEqual(
+        new Set([StockReservationStatus.RESERVED]),
+      );
+      expect(await stockOf(productId)).toBe(4);
     });
 
     it('merges duplicate product lines', async () => {
@@ -335,6 +470,43 @@ describe('StockReservationService (MongoDB integration)', () => {
       expect(await stockOf(productId)).toBe(5);
     });
 
+    it('gives back exactly what a crashed, half-done reservation took', async () => {
+      const taken = await createProduct(5);
+      const untouched = await createProduct(5);
+      const orderId = newOrderId();
+      await reservations.create({
+        orderId,
+        items: [
+          { productId: taken, quantity: 2 },
+          { productId: untouched, quantity: 3 },
+        ],
+        status: StockReservationStatus.RESERVING,
+      });
+      await products.updateOne(
+        { _id: taken },
+        { $inc: { stock: -2 }, $addToSet: { pendingReservations: orderId } },
+      );
+
+      await service.release(orderId);
+      await service.release(orderId);
+
+      expect(await stockOf(taken)).toBe(5);
+      expect(await stockOf(untouched)).toBe(5);
+      // and the order cannot be reserved afterwards
+      expect(
+        await codeOf(
+          service.reserve({
+            orderId,
+            items: [
+              { productId: taken, quantity: 2 },
+              { productId: untouched, quantity: 3 },
+            ],
+          }),
+        ),
+      ).toBe(GrpcStatus.FAILED_PRECONDITION);
+      expect(await stockOf(taken)).toBe(5);
+    });
+
     it('refuses to release committed stock', async () => {
       const productId = await createProduct(5);
       const orderId = newOrderId();
@@ -357,6 +529,9 @@ describe('StockReservationService (MongoDB integration)', () => {
       expect((await service.commit(orderId)).status).toBe('COMMITTED');
       expect((await service.commit(orderId)).status).toBe('COMMITTED');
       expect(await stockOf(productId)).toBe(3);
+      expect(
+        (await products.findById(productId).lean())?.pendingReservations,
+      ).toEqual([]);
     });
 
     it('refuses released stock', async () => {

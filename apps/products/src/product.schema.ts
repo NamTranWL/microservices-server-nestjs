@@ -48,6 +48,13 @@ export class Product {
   @Prop({ min: 0, max: 100, default: 0 })
   discount: number;
 
+  /**
+   * Order ids whose stock reservation currently holds units of this product.
+   * Makes each reservation step idempotent (see StockReservationService).
+   */
+  @Prop({ type: [String], default: [] })
+  pendingReservations: string[];
+
   createdAt?: Date;
   updatedAt?: Date;
 }

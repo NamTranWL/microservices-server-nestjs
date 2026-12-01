@@ -53,6 +53,8 @@ export interface UpdateProductRatingRequest {
 }
 
 export enum StockReservationStatus {
+  /** Internal: items are still being taken. Never returned by the RPCs. */
+  RESERVING = 'RESERVING',
   RESERVED = 'RESERVED',
   RELEASED = 'RELEASED',
   COMMITTED = 'COMMITTED',

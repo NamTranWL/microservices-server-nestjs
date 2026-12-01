@@ -1,12 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { InjectModel } from '@nestjs/mongoose';
 import { RpcException } from '@nestjs/microservices';
 import { status as GrpcStatus } from '@grpc/grpc-js';
 import { isValidObjectId } from 'mongoose';
-import type { ClientSession, Connection, Model } from 'mongoose';
+import type { Model } from 'mongoose';
 
 import { isDuplicateKeyError } from '@app/common/mongo-errors';
-import { runInTransaction } from '@app/common/mongo-transaction';
 import {
   StockReservationStatus,
   type ReserveStockRequest,
@@ -22,28 +21,34 @@ import {
 const MAX_ORDER_ID_LENGTH = 64;
 const MAX_TOMBSTONE_ATTEMPTS = 3;
 
-type Reservation = Pick<StockReservation, 'orderId' | 'status' | 'items'>;
+type Reservation = Pick<
+  StockReservation,
+  'orderId' | 'status' | 'items' | 'failureReason'
+>;
 
-/** Thrown inside a transaction to abort it when an item cannot be reserved. */
-class StockUnavailableError extends Error {
-  constructor(
-    readonly productId: string,
-    readonly reason: 'insufficient' | 'not_found',
-  ) {
-    super(
-      reason === 'not_found'
-        ? `Product ${productId} not found`
-        : `Insufficient stock for product ${productId}`,
-    );
-  }
-}
+type TakeFailure = { code: GrpcStatus; message: string };
+
+const S = StockReservationStatus;
 
 /**
- * Atomic, idempotent stock reservations for the order saga.
+ * Atomic, idempotent, crash-resumable stock reservations for the order saga.
  *
- * Stock is only ever decremented by a conditional update
- * `{ stock: { $gte: qty } }`, so it can never go negative, and all items of
- * one order are reserved in a single transaction (all or nothing).
+ * Uses the "pending transactions" pattern instead of multi-document
+ * transactions, which abort and retry over and over when many orders hit
+ * the same product. Every write touches a single document, so it is atomic:
+ *
+ *   take one item   { _id, stock ≥ qty, pendingReservations ∌ order }
+ *                   → stock -= qty, add order to pendingReservations
+ *   give it back    { _id, pendingReservations ∋ order }
+ *                   → stock += qty, remove order
+ *   make it final   { _id, pendingReservations ∋ order } → remove order
+ *
+ * The `stock ≥ qty` guard means stock can never go negative, and the
+ * pendingReservations marker means each step applies at most once per
+ * order, so any call can be repeated or resumed after a crash.
+ *
+ * One reservation document per order records the outcome:
+ * RESERVING → RESERVED → COMMITTED, or → RELEASED.
  */
 @Injectable()
 export class StockReservationService {
@@ -54,230 +59,240 @@ export class StockReservationService {
     private readonly productModel: Model<ProductDocument>,
     @InjectModel(StockReservation.name)
     private readonly reservationModel: Model<StockReservationDocument>,
-    @InjectConnection() private readonly connection: Connection,
   ) {}
 
   async reserve(req: ReserveStockRequest): Promise<StockReservationMessage> {
     const orderId = parseOrderId(req.orderId);
     const items = normalizeItems(req.items);
 
-    const existing = await this.findReservation(orderId);
-    if (existing) {
-      return this.replayReserve(existing, items);
+    const reservation =
+      (await this.findReservation(orderId)) ??
+      (await this.createReserving(orderId, items));
+
+    if (reservation.status === S.RELEASED) {
+      throw releasedError(reservation);
     }
-
-    // Fast fail without a transaction when stock is clearly short. This read
-    // is only an optimisation: the conditional update below is what
-    // guarantees stock never goes negative.
-    await this.assertAvailable(items);
-
-    try {
-      await runInTransaction(this.connection, async (session) => {
-        await this.reservationModel.create(
-          [{ orderId, items, status: StockReservationStatus.RESERVED }],
-          { session },
-        );
-        for (const item of items) {
-          await this.takeStock(item, session);
-        }
+    if (!sameItems(reservation.items, items)) {
+      throw new RpcException({
+        code: GrpcStatus.INVALID_ARGUMENT,
+        message: `Order ${orderId} already reserved different items`,
       });
-    } catch (err) {
-      if (err instanceof StockUnavailableError) {
-        throw new RpcException({
-          code:
-            err.reason === 'not_found'
-              ? GrpcStatus.NOT_FOUND
-              : GrpcStatus.FAILED_PRECONDITION,
-          message: err.message,
-        });
-      }
-      // A concurrent call for the same order committed first.
-      if (isDuplicateKeyError(err)) {
-        const winner = await this.findReservation(orderId);
-        if (winner) {
-          return this.replayReserve(winner, items);
-        }
-      }
-      throw err;
     }
-
-    return toMessage({
-      orderId,
-      items,
-      status: StockReservationStatus.RESERVED,
-    });
+    if (reservation.status === S.RESERVING) {
+      // New, or an earlier attempt crashed or is still running: (re)apply.
+      return this.takeAll(orderId, items);
+    }
+    return toMessage(reservation); // RESERVED or COMMITTED: replay
   }
 
   async release(rawOrderId: string): Promise<StockReservationMessage> {
     const orderId = parseOrderId(rawOrderId);
 
     for (let attempt = 1; ; attempt++) {
-      try {
-        const result = await runInTransaction(this.connection, (session) =>
-          this.releaseInTransaction(orderId, session),
-        );
-        if (result.status === StockReservationStatus.COMMITTED) {
-          throw new RpcException({
-            code: GrpcStatus.FAILED_PRECONDITION,
-            message: `Stock for order ${orderId} is already committed`,
+      const current = await this.findReservation(orderId);
+
+      if (!current) {
+        // Nothing reserved yet: leave a tombstone so a delayed ReserveStock
+        // for this order (e.g. one that timed out on the caller) is refused.
+        try {
+          await this.reservationModel.create({
+            orderId,
+            items: [],
+            status: S.RELEASED,
+            failureReason: 'released before reservation',
           });
+          this.logger.warn(`Released order ${orderId} with no reservation`);
+          return { orderId, status: S.RELEASED, items: [] };
+        } catch (err) {
+          // A ReserveStock created it first: release what it reserves.
+          if (isDuplicateKeyError(err) && attempt < MAX_TOMBSTONE_ATTEMPTS) {
+            continue;
+          }
+          throw err;
         }
-        return toMessage(result);
-      } catch (err) {
-        // Our tombstone lost a race with a concurrent ReserveStock: retry so
-        // we release what it just reserved.
-        if (isDuplicateKeyError(err) && attempt < MAX_TOMBSTONE_ATTEMPTS) {
-          continue;
-        }
-        throw err;
       }
+
+      // Mark RELEASED first (compare-and-set) so an in-flight reserve stops
+      // and cleans up after itself, then give back whatever is still held.
+      await this.reservationModel.updateOne(
+        { orderId, status: { $in: [S.RESERVING, S.RESERVED] } },
+        { $set: { status: S.RELEASED } },
+      );
+      const after = await this.findReservation(orderId);
+      if (after?.status === S.COMMITTED) {
+        throw new RpcException({
+          code: GrpcStatus.FAILED_PRECONDITION,
+          message: `Stock for order ${orderId} is already committed`,
+        });
+      }
+      await this.giveBackAll(orderId, current.items);
+      return toMessage({ ...current, status: S.RELEASED });
     }
   }
 
   async commit(rawOrderId: string): Promise<StockReservationMessage> {
     const orderId = parseOrderId(rawOrderId);
 
-    const committed = await this.reservationModel
-      .findOneAndUpdate(
-        { orderId, status: StockReservationStatus.RESERVED },
-        { $set: { status: StockReservationStatus.COMMITTED } },
-        { new: true },
-      )
-      .lean()
-      .exec();
-    if (committed) {
-      return toMessage(committed);
-    }
-
+    await this.reservationModel.updateOne(
+      { orderId, status: S.RESERVED },
+      { $set: { status: S.COMMITTED } },
+    );
     const current = await this.findReservation(orderId);
+
     if (!current) {
       throw new RpcException({
         code: GrpcStatus.NOT_FOUND,
         message: `No stock reservation for order ${orderId}`,
       });
     }
-    if (current.status === StockReservationStatus.RELEASED) {
+    if (current.status === S.RELEASED) {
+      throw releasedError(current);
+    }
+    if (current.status === S.RESERVING) {
       throw new RpcException({
         code: GrpcStatus.FAILED_PRECONDITION,
-        message: `Stock for order ${orderId} was already released`,
+        message: `Stock for order ${orderId} is not fully reserved yet`,
       });
     }
-    return toMessage(current); // already COMMITTED: idempotent
-  }
 
-  private async assertAvailable(items: StockItem[]): Promise<void> {
-    const found = await this.productModel
-      .find({ _id: { $in: items.map((i) => i.productId) } }, { stock: 1 })
-      .lean()
-      .exec();
-    const stockById = new Map(found.map((p) => [String(p._id), p.stock]));
-    for (const item of items) {
-      const stock = stockById.get(item.productId);
-      if (stock === undefined) {
-        throw new RpcException({
-          code: GrpcStatus.NOT_FOUND,
-          message: `Product ${item.productId} not found`,
-        });
-      }
-      if (stock < item.quantity) {
-        throw new RpcException({
-          code: GrpcStatus.FAILED_PRECONDITION,
-          message: `Insufficient stock for product ${item.productId}`,
-        });
-      }
-    }
-  }
-
-  private async takeStock(
-    item: StockItem,
-    session: ClientSession,
-  ): Promise<void> {
-    const result = await this.productModel.updateOne(
-      { _id: item.productId, stock: { $gte: item.quantity } },
-      { $inc: { stock: -item.quantity } },
-      { session },
+    // COMMITTED: drop the pending markers; the units stay sold. Repeatable.
+    await Promise.all(
+      current.items.map((item) =>
+        this.productModel.updateOne(
+          { _id: item.productId, pendingReservations: orderId },
+          { $pull: { pendingReservations: orderId } },
+        ),
+      ),
     );
-    if (result.modifiedCount === 1) {
-      return;
-    }
-    const exists = await this.productModel
-      .exists({ _id: item.productId })
-      .session(session);
-    throw new StockUnavailableError(
-      item.productId,
-      exists ? 'insufficient' : 'not_found',
-    );
+    return toMessage(current);
   }
 
-  private async releaseInTransaction(
+  /** Creates the RESERVING document, or returns the one a racer created. */
+  private async createReserving(
     orderId: string,
-    session: ClientSession,
+    items: StockItem[],
   ): Promise<Reservation> {
-    // Compare-and-set: only one caller can move RESERVED → RELEASED, so the
-    // stock is returned exactly once.
-    const released = await this.reservationModel
-      .findOneAndUpdate(
-        { orderId, status: StockReservationStatus.RESERVED },
-        { $set: { status: StockReservationStatus.RELEASED } },
-        { new: true, session },
-      )
-      .lean()
-      .exec();
-
-    if (released) {
-      for (const item of released.items) {
-        await this.productModel.updateOne(
-          { _id: item.productId },
-          { $inc: { stock: item.quantity } },
-          { session },
-        );
+    try {
+      await this.reservationModel.create({
+        orderId,
+        items,
+        status: S.RESERVING,
+      });
+      return { orderId, items, status: S.RESERVING };
+    } catch (err) {
+      if (isDuplicateKeyError(err)) {
+        const winner = await this.findReservation(orderId);
+        if (winner) return winner;
       }
-      return released;
+      throw err;
+    }
+  }
+
+  /** Takes every item (skipping ones already taken), then marks RESERVED. */
+  private async takeAll(
+    orderId: string,
+    items: StockItem[],
+  ): Promise<StockReservationMessage> {
+    for (const item of items) {
+      const failure = await this.takeOne(orderId, item);
+      if (failure) {
+        await this.reservationModel.updateOne(
+          { orderId, status: S.RESERVING },
+          { $set: { status: S.RELEASED, failureReason: failure.message } },
+        );
+        await this.giveBackAll(orderId, items);
+        throw new RpcException(failure);
+      }
     }
 
-    const current = await this.reservationModel
-      .findOne({ orderId })
-      .session(session)
+    const done = await this.reservationModel.updateOne(
+      { orderId, status: S.RESERVING },
+      { $set: { status: S.RESERVED } },
+    );
+    if (done.modifiedCount === 1) {
+      return { orderId, items, status: S.RESERVED };
+    }
+
+    // A concurrent call finished first, or a release arrived while we were
+    // taking items: then give back anything we took after that release.
+    const current = await this.findReservation(orderId);
+    if (!current) {
+      throw new Error(`Reservation for order ${orderId} disappeared`);
+    }
+    if (current.status === S.RELEASED) {
+      await this.giveBackAll(orderId, items);
+      throw releasedError(current);
+    }
+    return toMessage(current);
+  }
+
+  /** Takes one item at most once for this order; returns why it failed. */
+  private async takeOne(
+    orderId: string,
+    item: StockItem,
+  ): Promise<TakeFailure | null> {
+    const taken = await this.productModel.updateOne(
+      {
+        _id: item.productId,
+        stock: { $gte: item.quantity },
+        pendingReservations: { $ne: orderId },
+      },
+      {
+        $inc: { stock: -item.quantity },
+        $addToSet: { pendingReservations: orderId },
+      },
+    );
+    if (taken.modifiedCount === 1) {
+      return null;
+    }
+
+    const product = await this.productModel
+      .findById(item.productId, { pendingReservations: 1 })
       .lean()
       .exec();
-    if (current) {
-      return current; // already RELEASED or COMMITTED
+    if (!product) {
+      return {
+        code: GrpcStatus.NOT_FOUND,
+        message: `Product ${item.productId} not found`,
+      };
     }
-
-    // Nothing reserved yet: leave a tombstone so a delayed ReserveStock for
-    // this order (e.g. one that timed out on the caller) cannot take stock.
-    const tombstone: Reservation = {
-      orderId,
-      items: [],
-      status: StockReservationStatus.RELEASED,
+    if ((product.pendingReservations ?? []).includes(orderId)) {
+      return null; // taken by an earlier attempt for this order
+    }
+    return {
+      code: GrpcStatus.FAILED_PRECONDITION,
+      message: `Insufficient stock for product ${item.productId}`,
     };
-    await this.reservationModel.create([tombstone], { session });
-    this.logger.warn(`Released order ${orderId} with no reservation`);
-    return tombstone;
+  }
+
+  /** Returns every unit this order still holds. Repeatable. */
+  private async giveBackAll(orderId: string, items: StockItem[]) {
+    await Promise.all(
+      items.map((item) =>
+        this.productModel.updateOne(
+          { _id: item.productId, pendingReservations: orderId },
+          {
+            $inc: { stock: item.quantity },
+            $pull: { pendingReservations: orderId },
+          },
+        ),
+      ),
+    );
   }
 
   private findReservation(orderId: string): Promise<Reservation | null> {
     return this.reservationModel.findOne({ orderId }).lean().exec();
   }
+}
 
-  private replayReserve(
-    existing: Reservation,
-    requested: StockItem[],
-  ): StockReservationMessage {
-    if (existing.status === StockReservationStatus.RELEASED) {
-      throw new RpcException({
-        code: GrpcStatus.FAILED_PRECONDITION,
-        message: `Stock for order ${existing.orderId} was already released`,
-      });
-    }
-    if (!sameItems(existing.items, requested)) {
-      throw new RpcException({
-        code: GrpcStatus.INVALID_ARGUMENT,
-        message: `Order ${existing.orderId} already reserved different items`,
-      });
-    }
-    return toMessage(existing);
-  }
+function releasedError(reservation: Reservation): RpcException {
+  const reason = reservation.failureReason;
+  return new RpcException({
+    code: GrpcStatus.FAILED_PRECONDITION,
+    message: reason?.startsWith('Insufficient stock')
+      ? reason
+      : `Stock for order ${reservation.orderId} was already released`,
+  });
 }
 
 function parseOrderId(raw: string | undefined): string {
@@ -291,10 +306,7 @@ function parseOrderId(raw: string | undefined): string {
   return orderId;
 }
 
-/**
- * Validates items, merges duplicates and sorts by productId so every
- * transaction touches products in the same order.
- */
+/** Validates items, merges duplicate lines and sorts by productId. */
 export function normalizeItems(items: StockItem[] | undefined): StockItem[] {
   if (!items || items.length === 0) {
     throw new RpcException({

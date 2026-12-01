@@ -21,8 +21,10 @@ export const ReservedItemSchema = SchemaFactory.createForClass(ReservedItem);
 
 /**
  * Stock held for one order. Exactly one document per order:
- *   RESERVED  → stock has been taken from the products
- *   RELEASED  → stock was given back (or a tombstone: nothing was reserved)
+ *   RESERVING → items are being taken from the products (resumable)
+ *   RESERVED  → every item has been taken
+ *   RELEASED  → stock was given back, the reservation failed, or a
+ *               tombstone (released before anything was reserved)
  *   COMMITTED → the order was paid; the stock is sold
  */
 @Schema({ collection: 'stock_reservations', timestamps: true })
@@ -39,6 +41,10 @@ export class StockReservation {
     enum: Object.values(StockReservationStatus),
   })
   status: StockReservationStatus;
+
+  /** Why a reservation ended up RELEASED without being reserved. */
+  @Prop({ type: String })
+  failureReason?: string;
 
   createdAt?: Date;
   updatedAt?: Date;
